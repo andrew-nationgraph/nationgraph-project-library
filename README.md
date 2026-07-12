@@ -8,7 +8,7 @@ Live: https://nationgraph-project-library.vercel.app
 
 Two ways:
 
-1. **Permanent (everyone sees it):** add an entry to `PROJECTS` in `projects.js` and redeploy (`vercel deploy --prod`). This is what Claude does when a new project ships. Each entry needs a stable `id` slug — tile numbers are positional (01 = first in the grid) and recompute when tiles are dragged into a new order. Tile sizes: `big` (2×2, flagship), `wide` (2×1), `tall` (1×2), `small` (1×1); set `ink: "dark"` on light tile colors.
+1. **Permanent (everyone sees it):** add an entry to `PROJECTS` in `projects.js` and redeploy (`vercel deploy --prod`). This is what Claude does when a new project ships. Each entry needs a stable `id` slug and a `tile.color` (set `ink: "dark"` on light colors). Tile numbers and shapes are both positional: 01 is whatever sits first, and size comes from the repeating `SLOT_PATTERN` in `app.js` — dragging a tile into a new slot morphs it into that slot's shape.
 2. **Instant (this browser only):** the "＋ Add new project" button (or the dashed ghost tile) opens a form. Saved to localStorage; ask Claude to bake it into `projects.js` to make it permanent.
 
 ## Stack
