@@ -120,3 +120,12 @@ const PROJECTS = [
     tile: { color: "#E98A3C" },
   },
 ];
+
+// Folders group projects into one grid tile. User-created folders live in
+// localStorage; bake one in here (and remove it from the browser) to make it
+// permanent: { id: "folder-...", name: "...", projectIds: ["...", ...] }
+const FOLDERS = [];
+
+// Off-the-grid notes: numbered lines under the mosaic for work with no link.
+// The browser saves typed notes locally; bake them in here to show for everyone.
+const NOTES = [];

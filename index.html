@@ -19,6 +19,7 @@
         <span class="wordmark-ng">NationGraph</span>
         <span class="wordmark-lib">Project Library</span>
       </div>
+      <button class="btn-add btn-folder" id="btnNewFolder" type="button">＋ New folder</button>
       <button class="btn-add" id="btnAdd" type="button">＋ Add new project</button>
     </div>
     <nav class="tabs" id="tabs" aria-label="Filter by category">
@@ -27,6 +28,12 @@
   </header>
 
   <main class="mosaic" id="mosaic" aria-label="Projects"></main>
+
+  <section class="notes" aria-label="Other projects and wins">
+    <h2 class="notes-title">Off the grid</h2>
+    <p class="notes-sub">Everything else shipped that doesn't need a link — press Enter or Tab for the next line.</p>
+    <div id="notesList"></div>
+  </section>
 
   <footer class="colophon">
     <p>Maintained by Andrew Boston · built with Claude Code · <span id="tileCount"></span></p>
@@ -101,17 +108,8 @@
               <option value="internal">Internal</option>
             </select>
           </label>
-          <label class="add-wide">One-line hook
-            <input name="hook" maxlength="80" placeholder="The tile caption." />
-          </label>
           <label class="add-wide">What it is
             <textarea name="what" rows="2" required placeholder="One or two sentences."></textarea>
-          </label>
-          <label class="add-wide">The problem it solves
-            <textarea name="problem" rows="2" placeholder="What was broken or slow before."></textarea>
-          </label>
-          <label class="add-wide">Why it matters
-            <textarea name="why" rows="2" placeholder="The payoff."></textarea>
           </label>
           <label class="add-wide">Built with
             <input name="stack" placeholder="e.g. Claude · HubSpot · Vercel" />
@@ -125,6 +123,55 @@
 
       <footer class="sheet-foot">
         <button class="btn-open" type="submit" id="addSubmit">Add to the grid</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- Folder view: mini-grid of the folder's projects -->
+  <dialog class="sheet-dialog" id="folderDialog" aria-labelledby="folderTitle">
+    <article class="sheet">
+      <header class="sheet-band add-band">
+        <button class="sheet-close" id="folderClose" type="button" aria-label="Close">×</button>
+        <div class="sheet-band-text">
+          <h2 class="sheet-title" id="folderTitle"></h2>
+          <p class="sheet-cat" id="folderCount"></p>
+        </div>
+      </header>
+      <div class="sheet-body">
+        <div class="mini-grid" id="folderGrid"></div>
+      </div>
+      <footer class="sheet-foot">
+        <button class="btn-quiet" id="btnFolderEdit" type="button">Edit folder</button>
+      </footer>
+    </article>
+  </dialog>
+
+  <!-- Folder form: create or edit a folder -->
+  <dialog class="sheet-dialog" id="folderFormDialog" aria-labelledby="folderFormTitle">
+    <form class="sheet" id="folderForm" method="dialog">
+      <header class="sheet-band add-band">
+        <button class="sheet-close" id="folderFormClose" type="button" aria-label="Cancel">×</button>
+        <div class="sheet-band-text">
+          <h2 class="sheet-title" id="folderFormTitle">New folder</h2>
+          <p class="sheet-cat">Pick the projects that belong inside. The folder sits on the grid like any tile.</p>
+        </div>
+      </header>
+      <div class="sheet-body">
+        <div class="add-grid">
+          <label class="add-wide">Folder name
+            <input name="name" required maxlength="40" placeholder="e.g. Free Signals funnel" />
+          </label>
+          <fieldset class="member-list add-wide">
+            <legend>Projects inside</legend>
+            <div id="memberChecklist"></div>
+          </fieldset>
+        </div>
+      </div>
+      <footer class="sheet-foot">
+        <button class="btn-open" type="submit" id="folderFormSubmit">Create folder</button>
+        <span class="sheet-foot-actions">
+          <button class="btn-quiet btn-danger" id="btnFolderDelete" type="button" hidden>Delete folder</button>
+        </span>
       </footer>
     </form>
   </dialog>

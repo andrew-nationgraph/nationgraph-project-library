@@ -5,6 +5,7 @@ const LS_KEY = "ng-library-added";
 const STATE_KEY = "ng-library-state"; // { [id]: "active" | "archived" | "deleted" } — overrides projects.js
 const ORDER_KEY = "ng-library-order"; // [id, ...] — grid order; unknown ids append in projects.js order
 const EDIT_KEY = "ng-library-edits"; // { [id]: partial project } — field overrides on top of projects.js
+const FOLDER_KEY = "ng-library-folders"; // [{ id, name, projectIds, deleted? }] — local folders; same-id overrides FOLDERS
 
 const STATUS_LABELS = {
   live: "Live",
@@ -105,24 +106,68 @@ function withEdits(p) {
   return { ...p, ...e, tile: { ...p.tile, ...(e.tile || {}) } };
 }
 
+/* ——— folders ——— */
+
+function localFolders() {
+  return readJson(FOLDER_KEY, []);
+}
+
+function saveLocalFolders(list) {
+  localStorage.setItem(FOLDER_KEY, JSON.stringify(list));
+}
+
+function foldersAll() {
+  const map = new Map();
+  (typeof FOLDERS !== "undefined" ? FOLDERS : []).forEach((f) => map.set(f.id, f));
+  localFolders().forEach((f) => map.set(f.id, f)); // local same-id wins over baked
+  return [...map.values()].filter((f) => !f.deleted);
+}
+
+function folderOf(projectId) {
+  return foldersAll().find((f) => f.projectIds.includes(projectId));
+}
+
+function folderMembers(f) {
+  const byId = new Map(allProjects().map((p) => [p.id, p]));
+  return f.projectIds
+    .map((id) => byId.get(id))
+    .filter((p) => p && projectState(p) === "active");
+}
+
 /* ——— ordering ——— */
 
 function allProjects() {
   return PROJECTS.concat(addedProjects()).map(withEdits);
 }
 
-function orderedProjects() {
-  const saved = readJson(ORDER_KEY, []);
-  const byId = new Map(allProjects().map((p) => [p.id, p]));
-  const out = [];
-  saved.forEach((id) => {
-    if (byId.has(id)) {
-      out.push(byId.get(id));
-      byId.delete(id);
-    }
-  });
-  byId.forEach((p) => out.push(p));
+// one order list covers projects AND folders; unknown ids append at the end
+function orderedIds() {
+  const known = [...allProjects().map((p) => p.id), ...foldersAll().map((f) => f.id)];
+  const knownSet = new Set(known);
+  const out = readJson(ORDER_KEY, []).filter((id) => knownSet.has(id));
+  const seen = new Set(out);
+  known.forEach((id) => { if (!seen.has(id)) out.push(id); });
   return out;
+}
+
+function orderedProjects() {
+  const byId = new Map(allProjects().map((p) => [p.id, p]));
+  return orderedIds().map((id) => byId.get(id)).filter(Boolean);
+}
+
+// what the "All" grid shows: folders, plus active projects not inside one
+function topLevelItems() {
+  const inFolder = new Set(foldersAll().flatMap((f) => f.projectIds));
+  const projById = new Map(allProjects().map((p) => [p.id, p]));
+  const folderById = new Map(foldersAll().map((f) => [f.id, f]));
+  return orderedIds()
+    .map((id) => {
+      if (folderById.has(id)) return { type: "folder", folder: folderById.get(id) };
+      const p = projById.get(id);
+      if (p && !inFolder.has(id) && projectState(p) === "active") return { type: "project", project: p };
+      return null;
+    })
+    .filter(Boolean);
 }
 
 function saveOrder(ids) {
@@ -137,11 +182,31 @@ function archivedProjects() {
   return orderedProjects().filter((p) => projectState(p) === "archived");
 }
 
-// positional numbers: active projects count 01..N in grid order; archive numbers its own row
+// positional numbers: top-level tiles (projects and folders) count 01..N in grid
+// order; a project inside a folder numbers within that folder; archive numbers its own row
+function pad2(n) {
+  return String(n).padStart(2, "0");
+}
+
 function numberFor(p) {
-  const list = projectState(p) === "archived" ? archivedProjects() : activeProjects();
-  const idx = list.findIndex((x) => x.id === p.id);
-  return String((idx < 0 ? list.length : idx) + 1).padStart(2, "0");
+  if (projectState(p) === "archived") {
+    const list = archivedProjects();
+    return pad2(list.findIndex((x) => x.id === p.id) + 1 || list.length + 1);
+  }
+  const f = folderOf(p.id);
+  if (f) {
+    const members = folderMembers(f);
+    return pad2(members.findIndex((x) => x.id === p.id) + 1 || members.length + 1);
+  }
+  const items = topLevelItems();
+  const idx = items.findIndex((it) => it.type === "project" && it.project.id === p.id);
+  return pad2((idx < 0 ? items.length : idx) + 1);
+}
+
+function numberForFolder(f) {
+  const items = topLevelItems();
+  const idx = items.findIndex((it) => it.type === "folder" && it.folder.id === f.id);
+  return pad2((idx < 0 ? items.length : idx) + 1);
 }
 
 function categoryLabel(id) {
@@ -195,37 +260,71 @@ function renderTabs() {
 // 8 slots = 15 cells, so 8 projects + the ghost tile pack a 4-column grid exactly
 const SLOT_PATTERN = ["big", "tall", "small", "small", "wide", "small", "tall", "wide"];
 
+function projectTile(p, size, i, inArchive) {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = `tile size-${size}${isDarkInk(p) ? " ink-dark" : ""}${inArchive ? " tile-archived" : ""}`;
+  btn.dataset.id = p.id;
+  btn.draggable = true;
+  btn.style.setProperty("--tile", p.tile.color);
+  btn.style.setProperty("--stagger", (i * 0.04).toFixed(2) + "s");
+  btn.setAttribute("aria-label", `${p.title} — open details. Drag to reorder.`);
+  btn.innerHTML =
+    `<span class="tile-num">${numberFor(p)}</span>` +
+    `<span class="tile-status${p.status === "live" ? " st-live" : ""}">${STATUS_LABELS[p.status] || p.status}</span>` +
+    `<h3 class="tile-name">${escapeHtml(p.title)}</h3>` +
+    (p.hook ? `<p class="tile-hook">${escapeHtml(p.hook)}</p>` : "");
+  btn.addEventListener("click", () => openCard(p));
+  return btn;
+}
+
+function folderTile(f, size, i) {
+  const members = folderMembers(f);
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = `tile tile-folder size-${size}`;
+  btn.dataset.id = f.id;
+  btn.draggable = true;
+  btn.style.setProperty("--stagger", (i * 0.04).toFixed(2) + "s");
+  btn.setAttribute("aria-label", `${f.name} — folder with ${members.length} projects. Drag to reorder.`);
+  const chips = members.slice(0, 3).map((m) => `<span style="--pv:${m.tile.color}"></span>`).join("");
+  const more = members.length > 3 ? `<span class="pv-more">+${members.length - 3}</span>` : "";
+  btn.innerHTML =
+    `<span class="tile-num">${numberForFolder(f)}</span>` +
+    `<span class="tile-status">Folder</span>` +
+    `<span class="folder-preview" aria-hidden="true">${chips}${more}</span>` +
+    `<h3 class="tile-name">${escapeHtml(f.name)}</h3>` +
+    `<p class="tile-hook">${members.length} ${members.length === 1 ? "project" : "projects"} inside</p>`;
+  btn.addEventListener("click", () => openFolder(f));
+  return btn;
+}
+
 function renderMosaic() {
   mosaicEl.innerHTML = "";
   const inArchive = activeFilter === "archive";
-  const projects = inArchive
-    ? archivedProjects()
-    : activeProjects().filter((p) => activeFilter === "all" || p.category === activeFilter);
 
-  projects.forEach((p, i) => {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    const size = inArchive ? "small" : SLOT_PATTERN[i % SLOT_PATTERN.length];
-    btn.className = `tile size-${size}${isDarkInk(p) ? " ink-dark" : ""}${inArchive ? " tile-archived" : ""}`;
-    btn.dataset.id = p.id;
-    btn.draggable = true;
-    btn.style.setProperty("--tile", p.tile.color);
-    btn.style.setProperty("--stagger", (i * 0.04).toFixed(2) + "s");
-    btn.setAttribute("aria-label", `${p.title} — open details. Drag to reorder.`);
-    btn.innerHTML =
-      `<span class="tile-num">${numberFor(p)}</span>` +
-      `<span class="tile-status${p.status === "live" ? " st-live" : ""}">${STATUS_LABELS[p.status] || p.status}</span>` +
-      `<h3 class="tile-name">${escapeHtml(p.title)}</h3>` +
-      (p.hook ? `<p class="tile-hook">${escapeHtml(p.hook)}</p>` : "");
-    btn.addEventListener("click", () => openCard(p));
-    mosaicEl.appendChild(btn);
-  });
+  if (activeFilter === "all") {
+    topLevelItems().forEach((item, i) => {
+      const size = SLOT_PATTERN[i % SLOT_PATTERN.length];
+      mosaicEl.appendChild(
+        item.type === "folder" ? folderTile(item.folder, size, i) : projectTile(item.project, size, i, false)
+      );
+    });
+  } else {
+    const projects = inArchive
+      ? archivedProjects()
+      : activeProjects().filter((p) => p.category === activeFilter);
+    projects.forEach((p, i) => {
+      const size = inArchive ? "small" : SLOT_PATTERN[i % SLOT_PATTERN.length];
+      mosaicEl.appendChild(projectTile(p, size, i, inArchive));
+    });
+  }
 
   if (!inArchive) {
     const ghost = document.createElement("button");
     ghost.type = "button";
     ghost.className = "tile tile-ghost size-small";
-    ghost.style.setProperty("--stagger", (projects.length * 0.04).toFixed(2) + "s");
+    ghost.style.setProperty("--stagger", (mosaicEl.children.length * 0.04).toFixed(2) + "s");
     ghost.textContent = "＋ Next project";
     ghost.addEventListener("click", openAddDialog);
     mosaicEl.appendChild(ghost);
@@ -296,7 +395,7 @@ mosaicEl.addEventListener("dragend", () => {
 
   // merge the visible sequence back into the global order at the same slots
   const visibleIds = [...mosaicEl.querySelectorAll(".tile[data-id]")].map((el) => el.dataset.id);
-  const globalIds = orderedProjects().map((p) => p.id);
+  const globalIds = orderedIds();
   const slots = globalIds
     .map((id, i) => (visibleIds.includes(id) ? i : -1))
     .filter((i) => i >= 0);
@@ -350,10 +449,17 @@ function openCard(p) {
   stamp.className = `chip${p.status === "live" ? " st-live" : ""}`;
   document.getElementById("cardTitle").textContent = p.title;
   document.getElementById("cardShelfLine").textContent = categoryLabel(p.category);
-  document.getElementById("cardWhat").textContent = p.what || "—";
-  document.getElementById("cardProblem").textContent = p.problem || "—";
-  document.getElementById("cardWhy").textContent = p.why || "—";
-  document.getElementById("cardStack").textContent = p.stack || "—";
+  // hide any section with no content instead of showing a dash
+  const setField = (ddId, value) => {
+    const dd = document.getElementById(ddId);
+    dd.textContent = value || "";
+    dd.hidden = !value;
+    dd.previousElementSibling.hidden = !value;
+  };
+  setField("cardWhat", p.what);
+  setField("cardProblem", p.problem);
+  setField("cardWhy", p.why);
+  setField("cardStack", p.stack);
 
   const note = document.getElementById("cardNote");
   note.hidden = !p.note;
@@ -451,6 +557,133 @@ document.getElementById("btnDelete").addEventListener("click", () => {
   showToast(`${p.title} deleted`, undo);
 });
 
+/* ——— folder view + form ——— */
+
+const folderDialog = document.getElementById("folderDialog");
+const folderFormDialog = document.getElementById("folderFormDialog");
+const folderForm = document.getElementById("folderForm");
+let currentFolder = null;
+let editingFolderId = null;
+
+function openFolder(f) {
+  currentFolder = f;
+  const members = folderMembers(f);
+  document.getElementById("folderTitle").textContent = f.name;
+  document.getElementById("folderCount").textContent =
+    `${members.length} ${members.length === 1 ? "project" : "projects"}`;
+  const grid = document.getElementById("folderGrid");
+  grid.innerHTML = "";
+  if (!members.length) {
+    grid.innerHTML = `<p class="mini-empty">Nothing inside yet — use "Edit folder" to add projects.</p>`;
+  }
+  members.forEach((p) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `mini-tile${isDarkInk(p) ? " ink-dark" : ""}`;
+    btn.style.setProperty("--tile", p.tile.color);
+    btn.innerHTML =
+      `<span class="mini-num">${numberFor(p)}</span>` +
+      `<span class="mini-name">${escapeHtml(p.title)}</span>`;
+    btn.addEventListener("click", () => {
+      folderDialog.close();
+      openCard(p);
+    });
+    grid.appendChild(btn);
+  });
+  folderDialog.showModal();
+}
+
+document.getElementById("folderClose").addEventListener("click", () => folderDialog.close());
+folderDialog.addEventListener("click", (e) => {
+  if (e.target === folderDialog) folderDialog.close();
+});
+
+document.getElementById("btnFolderEdit").addEventListener("click", () => {
+  const f = currentFolder;
+  folderDialog.close();
+  openFolderForm(f);
+});
+
+function openFolderForm(f) {
+  editingFolderId = f ? f.id : null;
+  folderForm.reset();
+  document.getElementById("folderFormTitle").textContent = f ? `Edit ${f.name}` : "New folder";
+  document.getElementById("folderFormSubmit").textContent = f ? "Save folder" : "Create folder";
+  document.getElementById("btnFolderDelete").hidden = !f;
+  folderForm.elements.name.value = f ? f.name : "";
+
+  const list = document.getElementById("memberChecklist");
+  list.innerHTML = "";
+  orderedProjects()
+    .filter((p) => projectState(p) !== "deleted")
+    .forEach((p) => {
+      const other = folderOf(p.id);
+      const taken = other && other.id !== editingFolderId;
+      const label = document.createElement("label");
+      label.className = "member-check";
+      label.innerHTML =
+        `<input type="checkbox" name="member" value="${p.id}" ${other && !taken ? "checked" : ""} ${taken ? "disabled" : ""}>` +
+        `<span class="member-dot" style="--sw:${p.tile.color}"></span>` +
+        `<span>${escapeHtml(p.title)}${taken ? ` <small>(in ${escapeHtml(other.name)})</small>` : ""}</span>`;
+      list.appendChild(label);
+    });
+
+  folderFormDialog.showModal();
+}
+
+document.getElementById("btnNewFolder").addEventListener("click", () => openFolderForm(null));
+document.getElementById("folderFormClose").addEventListener("click", () => folderFormDialog.close());
+folderFormDialog.addEventListener("click", (e) => {
+  if (e.target === folderFormDialog) folderFormDialog.close();
+});
+
+folderForm.addEventListener("submit", () => {
+  const name = folderForm.elements.name.value.trim();
+  const projectIds = [...folderForm.querySelectorAll('input[name="member"]:checked')].map((i) => i.value);
+  const locals = localFolders();
+
+  if (editingFolderId) {
+    const idx = locals.findIndex((f) => f.id === editingFolderId);
+    const baked = (typeof FOLDERS !== "undefined" ? FOLDERS : []).find((f) => f.id === editingFolderId);
+    const updated = { ...(idx >= 0 ? locals[idx] : baked), name, projectIds };
+    if (idx >= 0) locals[idx] = updated;
+    else locals.push(updated); // edited baked folder: local copy wins
+    saveLocalFolders(locals);
+  } else {
+    const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "folder";
+    locals.push({ id: `folder-${slug}-${Date.now().toString(36)}`, name, projectIds });
+    saveLocalFolders(locals);
+  }
+
+  editingFolderId = null;
+  renderTabs();
+  renderMosaic();
+});
+
+document.getElementById("btnFolderDelete").addEventListener("click", () => {
+  const id = editingFolderId;
+  if (!id) return;
+  const f = foldersAll().find((x) => x.id === id);
+  const locals = localFolders();
+  const idx = locals.findIndex((x) => x.id === id);
+  const wasLocal = idx >= 0;
+  const priorLocal = wasLocal ? locals[idx] : null;
+  if (wasLocal) locals.splice(idx, 1);
+  const isBaked = (typeof FOLDERS !== "undefined" ? FOLDERS : []).some((x) => x.id === id);
+  if (isBaked) locals.push({ id, deleted: true }); // tombstone a baked folder
+  saveLocalFolders(locals);
+
+  editingFolderId = null;
+  folderFormDialog.close();
+  renderTabs();
+  renderMosaic();
+  showToast(`Folder "${f.name}" deleted — its projects are back on the grid`, () => {
+    const l = localFolders().filter((x) => x.id !== id);
+    if (priorLocal) l.push(priorLocal);
+    saveLocalFolders(l);
+  });
+});
+
 /* ——— launch flow: color wash, then a new tab ——— */
 
 document.getElementById("btnCheckout").addEventListener("click", () => {
@@ -509,10 +742,7 @@ function openEditDialog(p) {
   addForm.elements.url.value = p.url || "";
   addForm.elements.category.value = p.category;
   addForm.elements.status.value = p.status;
-  addForm.elements.hook.value = p.hook || "";
   addForm.elements.what.value = p.what || "";
-  addForm.elements.problem.value = p.problem || "";
-  addForm.elements.why.value = p.why || "";
   addForm.elements.stack.value = p.stack || "";
   // check the matching swatch; an off-palette color just keeps its value on save
   addForm.querySelectorAll(".swatch-row input").forEach((r) => {
@@ -544,15 +774,14 @@ addDialog.addEventListener("click", (e) => {
 addForm.addEventListener("submit", () => {
   const data = new FormData(addForm);
   const title = data.get("title").trim();
+  // hook/problem/why aren't in the form — leaving them out of the patch
+  // preserves whatever projects.js already says for baked-in projects
   const fields = {
     title,
     category: data.get("category"),
     status: data.get("status"),
     url: data.get("url")?.trim() || null,
-    hook: data.get("hook")?.trim() || "",
     what: data.get("what").trim(),
-    problem: data.get("problem")?.trim() || "",
-    why: data.get("why")?.trim() || "",
     stack: data.get("stack")?.trim() || "",
   };
 
@@ -582,16 +811,94 @@ addForm.addEventListener("submit", () => {
   renderMosaic();
 });
 
+/* ——— off-the-grid notes: numbered free-text lines under the mosaic ——— */
+
+const NOTES_KEY = "ng-library-notes";
+const notesList = document.getElementById("notesList");
+
+function savedNotes() {
+  const local = readJson(NOTES_KEY, null);
+  if (local !== null) return local;
+  return typeof NOTES !== "undefined" ? NOTES : [];
+}
+
+function persistNotes() {
+  const values = [...notesList.querySelectorAll("input")].map((i) => i.value.trim()).filter(Boolean);
+  localStorage.setItem(NOTES_KEY, JSON.stringify(values));
+}
+
+function renumberNotes() {
+  notesList.querySelectorAll(".note-num").forEach((el, i) => { el.textContent = `${i + 1})`; });
+}
+
+function noteRow(value) {
+  const row = document.createElement("div");
+  row.className = "note-row";
+  row.innerHTML = `<span class="note-num"></span>`;
+  const input = document.createElement("input");
+  input.type = "text";
+  input.value = value;
+  input.placeholder = "Type another…";
+  input.setAttribute("aria-label", "Off-the-grid project");
+
+  input.addEventListener("input", persistNotes);
+  input.addEventListener("keydown", (e) => {
+    const rows = [...notesList.children];
+    const idx = rows.indexOf(row);
+    const isLast = idx === rows.length - 1;
+
+    if (e.key === "Enter" || (e.key === "Tab" && !e.shiftKey && isLast && input.value.trim())) {
+      e.preventDefault();
+      const next = noteRow("");
+      row.after(next);
+      renumberNotes();
+      next.querySelector("input").focus();
+    } else if (e.key === "Backspace" && !input.value && rows.length > 1) {
+      e.preventDefault();
+      const neighbor = rows[idx - 1] || rows[idx + 1];
+      row.remove();
+      renumberNotes();
+      persistNotes();
+      const ni = neighbor.querySelector("input");
+      ni.focus();
+      ni.setSelectionRange(ni.value.length, ni.value.length);
+    }
+  });
+
+  row.appendChild(input);
+  return row;
+}
+
+function renderNotes() {
+  notesList.innerHTML = "";
+  const notes = savedNotes();
+  notes.forEach((n) => notesList.appendChild(noteRow(n)));
+  notesList.appendChild(noteRow("")); // always one open line to type into
+  renumberNotes();
+}
+
 /* ——— boot ——— */
 
 migrateLegacyState();
 buildAddForm();
 renderTabs();
 renderMosaic();
+renderNotes();
 
 // design-check hooks: #debug-card / #debug-add open dialogs, #debug-archive fills the archive
 if (location.hash === "#debug-card") openCard(PROJECTS[3]);
 if (location.hash === "#debug-add") openAddDialog();
+if (location.hash === "#debug-folder" || location.hash === "#debug-folder-open") {
+  saveLocalFolders([{
+    id: "folder-debug",
+    name: "Free Signals Funnel",
+    projectIds: ["top-ten-free-signals", "signals-desk", "nationgraph-aeo-blog", "pressroom"],
+  }]);
+  renderTabs();
+  renderMosaic();
+  if (location.hash === "#debug-folder-open") openFolder(foldersAll()[0]);
+  localStorage.removeItem(FOLDER_KEY); // screenshot helper only — don't persist
+}
 if (location.hash === "#debug-archive") {
   setState("alpr-bid-feed-brief", "archived");
   setState("pressroom", "archived");
