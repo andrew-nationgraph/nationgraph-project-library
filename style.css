@@ -792,17 +792,6 @@ body {
 .note-move:disabled { opacity: 0.3; cursor: default; background: none; }
 .note-move:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
 
-/* ——— colophon ——— */
-
-.colophon {
-  text-align: center;
-  font-family: "IBM Plex Mono", monospace;
-  font-size: 0.68rem;
-  letter-spacing: 0.06em;
-  color: var(--muted);
-  padding: 0 1rem 2.4rem;
-}
-
 /* ——— responsive ——— */
 
 @media (min-width: 1680px) {

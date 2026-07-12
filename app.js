@@ -329,10 +329,6 @@ function renderMosaic() {
     ghost.addEventListener("click", openAddDialog);
     mosaicEl.appendChild(ghost);
   }
-
-  const n = activeProjects().length;
-  document.getElementById("tileCount").textContent =
-    `${n} ${n === 1 ? "project" : "projects"} shipped · drag tiles to rearrange`;
 }
 
 /* ——— drag to reorder ——— */
