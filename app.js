@@ -257,8 +257,8 @@ function renderTabs() {
 // tile shape belongs to the layout slot, not the project: whatever lands in
 // position 0 renders big, position 1 tall, and so on — drag a tile somewhere
 // new and it takes that slot's shape.
-// 8 slots = 15 cells, so 8 projects + the ghost tile pack a 4-column grid exactly
-const SLOT_PATTERN = ["big", "tall", "small", "small", "wide", "small", "tall", "wide"];
+// 8 slots = 16 cells arranged so 8 tiles pack a 4-column grid into a clean rectangle
+const SLOT_PATTERN = ["big", "tall", "small", "small", "big", "small", "small", "wide"];
 
 function projectTile(p, size, i, inArchive) {
   const btn = document.createElement("button");
@@ -320,15 +320,6 @@ function renderMosaic() {
     });
   }
 
-  if (!inArchive) {
-    const ghost = document.createElement("button");
-    ghost.type = "button";
-    ghost.className = "tile tile-ghost size-small";
-    ghost.style.setProperty("--stagger", (mosaicEl.children.length * 0.04).toFixed(2) + "s");
-    ghost.textContent = "＋ Next project";
-    ghost.addEventListener("click", openAddDialog);
-    mosaicEl.appendChild(ghost);
-  }
 }
 
 /* ——— drag to reorder ——— */

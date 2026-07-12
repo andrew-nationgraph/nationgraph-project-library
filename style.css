@@ -332,25 +332,6 @@ body {
 .btn-folder { background: none; color: var(--ink); border: 1.5px solid var(--line); }
 .btn-folder:hover { background: #ECEAE4; }
 
-/* ghost add tile */
-.tile-ghost {
-  background: transparent;
-  border: 2px dashed #C9C6BC;
-  color: var(--muted);
-  box-shadow: none;
-  align-items: center;
-  justify-content: center;
-  flex-direction: row;
-  font-weight: 600;
-  font-size: 0.9rem;
-}
-.tile-ghost:hover {
-  border-color: var(--ink);
-  color: var(--ink);
-  box-shadow: none;
-  transform: translateY(-3px);
-}
-
 /* ——— detail sheet ——— */
 
 .sheet-dialog {
