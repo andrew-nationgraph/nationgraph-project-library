@@ -189,6 +189,12 @@ function renderTabs() {
 
 /* ——— mosaic ——— */
 
+// tile shape belongs to the layout slot, not the project: whatever lands in
+// position 0 renders big, position 1 tall, and so on — drag a tile somewhere
+// new and it takes that slot's shape.
+// 8 slots = 15 cells, so 8 projects + the ghost tile pack a 4-column grid exactly
+const SLOT_PATTERN = ["big", "tall", "small", "small", "wide", "small", "tall", "wide"];
+
 function renderMosaic() {
   mosaicEl.innerHTML = "";
   const inArchive = activeFilter === "archive";
@@ -199,7 +205,7 @@ function renderMosaic() {
   projects.forEach((p, i) => {
     const btn = document.createElement("button");
     btn.type = "button";
-    const size = inArchive ? "small" : p.tile.size || "small";
+    const size = inArchive ? "small" : SLOT_PATTERN[i % SLOT_PATTERN.length];
     btn.className = `tile size-${size}${isDarkInk(p) ? " ink-dark" : ""}${inArchive ? " tile-archived" : ""}`;
     btn.dataset.id = p.id;
     btn.draggable = true;
@@ -296,8 +302,37 @@ mosaicEl.addEventListener("dragend", () => {
     .filter((i) => i >= 0);
   slots.forEach((slot, i) => { globalIds[slot] = visibleIds[i]; });
   saveOrder(globalIds);
-  renderMosaic(); // renumber every tile for its new position
+  flipRerender(); // renumber and reshape every tile for its new slot
 });
+
+// re-render, animating each tile from its old rect — position and size,
+// so a tile visibly morphs when it lands in a different-shaped slot
+function flipRerender() {
+  const before = new Map(
+    [...mosaicEl.querySelectorAll(".tile[data-id]")].map((el) => [el.dataset.id, el.getBoundingClientRect()])
+  );
+  mosaicEl.classList.add("no-entrance");
+  renderMosaic();
+  if (!PREFERS_REDUCED_MOTION) {
+    mosaicEl.querySelectorAll(".tile[data-id]").forEach((el) => {
+      const b = before.get(el.dataset.id);
+      if (!b) return;
+      const a = el.getBoundingClientRect();
+      const dx = b.left - a.left;
+      const dy = b.top - a.top;
+      const sx = b.width / a.width;
+      const sy = b.height / a.height;
+      if (dx || dy || Math.abs(sx - 1) > 0.01 || Math.abs(sy - 1) > 0.01) {
+        el.style.transformOrigin = "top left";
+        el.animate(
+          [{ transform: `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})` }, { transform: "none" }],
+          { duration: 300, easing: "cubic-bezier(0.2, 0.9, 0.3, 1)" }
+        );
+      }
+    });
+  }
+  setTimeout(() => mosaicEl.classList.remove("no-entrance"), 60);
+}
 
 /* ——— detail sheet ——— */
 
@@ -538,7 +573,7 @@ addForm.addEventListener("submit", () => {
   added.push({
     id: `${slug}-${Date.now().toString(36)}`,
     ...fields,
-    tile: { color: data.get("tileColor") || SWATCH_COLORS[0], size: "small" },
+    tile: { color: data.get("tileColor") || SWATCH_COLORS[0] },
     _local: true,
   });
 

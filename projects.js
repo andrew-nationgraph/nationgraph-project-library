@@ -3,7 +3,7 @@
 // The "Add new project" button in the app also works — it saves to your browser
 // (localStorage) instantly; ask Claude to bake it into this file to make it permanent.
 //
-// tile.size: "big" (2x2, flagship) · "wide" (2x1) · "tall" (1x2) · "small" (1x1)
+// tile.size is gone: tile shape now comes from grid position (slot pattern in app.js).
 // tile.ink: "dark" for light tiles that need dark text (default is white text)
 
 const CATEGORIES = [
@@ -25,7 +25,7 @@ const PROJECTS = [
     problem: "Prospects had to sit through a demo before they could feel what a pre-RFP signal is worth. Most never got that far.",
     why: "Lets the product sell itself — the first ten signals are the pitch. Feeds warm, self-qualified leads into HubSpot.",
     stack: "NationGraph API · Claude · Vercel",
-    tile: { color: "#DE5246", size: "big" },
+    tile: { color: "#DE5246" },
   },
   {
     id: "alpr-bid-feed-brief",
@@ -38,7 +38,7 @@ const PROJECTS = [
     problem: "Vendors who watch bid platforms only see purchases that already reached RFP — the tail end of the buying process.",
     why: "Quantifies the invisible two-thirds and makes the case for pre-RFP intelligence in the vendor's own market.",
     stack: "NationGraph data · Vercel",
-    tile: { color: "#54A29A", size: "small" },
+    tile: { color: "#54A29A" },
   },
   {
     id: "sdr-list-builder",
@@ -51,7 +51,7 @@ const PROJECTS = [
     problem: "Building a targeted SLED list was a manual, per-rep chore — hours of lookup and copy-paste for every campaign.",
     why: "Turns list-building from a chore into a prompt, so reps spend their time selling instead of assembling spreadsheets.",
     stack: "Claude · ZoomInfo · HubSpot",
-    tile: { color: "#F0E6D2", size: "wide", ink: "dark" },
+    tile: { color: "#F0E6D2", ink: "dark" },
   },
   {
     id: "nationgraph-aeo-blog",
@@ -64,7 +64,7 @@ const PROJECTS = [
     problem: "Buyers increasingly ask ChatGPT and Claude instead of Google. Whoever the assistant cites owns the category answer.",
     why: "Plants NationGraph as the source AI assistants quote for the pre-RFP wedge, before competitors think to compete there.",
     stack: "AEO content system · Vercel",
-    tile: { color: "#33507A", size: "big" },
+    tile: { color: "#33507A" },
   },
   {
     id: "pressroom",
@@ -78,7 +78,7 @@ const PROJECTS = [
     problem: "A publishable data brief took days of analyst and design time, so they shipped rarely.",
     why: "Makes data briefs a repeatable pipeline instead of a project — humans approve, the machine does the assembly.",
     stack: "Automated pipeline · human gates · Vercel Pro",
-    tile: { color: "#7D5390", size: "tall" },
+    tile: { color: "#7D5390" },
   },
   {
     id: "signals-desk",
@@ -91,7 +91,7 @@ const PROJECTS = [
     problem: "Free-signal requests were arriving in HubSpot with no queue, no state, and no way to see what had been handled.",
     why: "Gives the team one place to see, work, and clear the intake queue — nothing falls through.",
     stack: "HubSpot intake · Vercel",
-    tile: { color: "#4E86B8", size: "wide" },
+    tile: { color: "#4E86B8" },
   },
   {
     id: "demo-build-bot",
@@ -104,7 +104,7 @@ const PROJECTS = [
     problem: "Demo requests queued behind engineering time — a prospect-specific demo could take days to exist.",
     why: "Collapses demo turnaround from days to minutes, triggered by a single emoji. No public link — it lives in Slack.",
     stack: "Slack · Claude Code routine · Vercel",
-    tile: { color: "#2F3237", size: "tall" },
+    tile: { color: "#2F3237" },
   },
   {
     id: "bike-simulator",
@@ -117,6 +117,6 @@ const PROJECTS = [
     problem: "No business problem — this one is proof of range. The same tools that ship growth apps can ship a motorcycle.",
     why: "The fun one. Turn the sound on.",
     stack: "Canvas pseudo-3D · Web Audio",
-    tile: { color: "#E98A3C", size: "small" },
+    tile: { color: "#E98A3C" },
   },
 ];
