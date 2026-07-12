@@ -829,6 +829,33 @@ function persistNotes() {
 
 function renumberNotes() {
   notesList.querySelectorAll(".note-num").forEach((el, i) => { el.textContent = `${i + 1})`; });
+  // arrows: hide on empty rows, disable at the ends of the list
+  const rows = [...notesList.children];
+  rows.forEach((row, i) => {
+    const hasText = row.querySelector("input").value.trim() !== "";
+    const actions = row.querySelector(".note-actions");
+    actions.classList.toggle("is-hidden", !hasText);
+    actions.querySelector(".note-up").disabled = i === 0;
+    actions.querySelector(".note-down").disabled =
+      i >= rows.length - 1 || rows[i + 1].querySelector("input").value.trim() === "";
+  });
+}
+
+function moveNoteRow(row, dir) {
+  const target = dir < 0 ? row.previousElementSibling : row.nextElementSibling;
+  if (!target) return;
+  const a = row.getBoundingClientRect();
+  const b = target.getBoundingClientRect();
+  if (dir < 0) target.before(row);
+  else target.after(row);
+  renumberNotes();
+  persistNotes();
+  if (!PREFERS_REDUCED_MOTION) {
+    row.animate([{ transform: `translateY(${a.top - row.getBoundingClientRect().top}px)` }, { transform: "none" }],
+      { duration: 200, easing: "ease-out" });
+    target.animate([{ transform: `translateY(${b.top - target.getBoundingClientRect().top}px)` }, { transform: "none" }],
+      { duration: 200, easing: "ease-out" });
+  }
 }
 
 function noteRow(value) {
@@ -841,7 +868,10 @@ function noteRow(value) {
   input.placeholder = "Type another…";
   input.setAttribute("aria-label", "Off-the-grid project");
 
-  input.addEventListener("input", persistNotes);
+  input.addEventListener("input", () => {
+    persistNotes();
+    renumberNotes(); // arrows appear once the line has text
+  });
   input.addEventListener("keydown", (e) => {
     const rows = [...notesList.children];
     const idx = rows.indexOf(row);
@@ -866,6 +896,24 @@ function noteRow(value) {
   });
 
   row.appendChild(input);
+
+  const actions = document.createElement("span");
+  actions.className = "note-actions";
+  const up = document.createElement("button");
+  up.type = "button";
+  up.className = "note-move note-up";
+  up.textContent = "▲";
+  up.setAttribute("aria-label", "Move up — more important");
+  up.addEventListener("click", () => moveNoteRow(row, -1));
+  const down = document.createElement("button");
+  down.type = "button";
+  down.className = "note-move note-down";
+  down.textContent = "▼";
+  down.setAttribute("aria-label", "Move down — less important");
+  down.addEventListener("click", () => moveNoteRow(row, 1));
+  actions.append(up, down);
+  row.appendChild(actions);
+
   return row;
 }
 

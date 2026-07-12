@@ -767,6 +767,31 @@ body {
 }
 .note-row input::placeholder { color: #B9B7AF; }
 
+.note-actions {
+  display: flex;
+  gap: 2px;
+  opacity: 0.45;
+  transition: opacity 0.15s ease;
+}
+.note-row:hover .note-actions,
+.note-row:focus-within .note-actions { opacity: 1; }
+.note-actions.is-hidden { visibility: hidden; }
+
+.note-move {
+  width: 26px;
+  height: 24px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font-size: 0.6rem;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+.note-move:hover { background: #ECEAE4; color: var(--ink); }
+.note-move:disabled { opacity: 0.3; cursor: default; background: none; }
+.note-move:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+
 /* ——— colophon ——— */
 
 .colophon {
