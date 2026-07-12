@@ -1,7 +1,9 @@
-/* NationGraph Project Library — mosaic rendering, detail sheets, launch flow. */
+/* NationGraph Project Library — mosaic rendering, drag-to-reorder, detail sheets, launch flow.
+   Numbers on tiles are positional: 01 is whatever sits first in the grid. Identity is p.id. */
 
 const LS_KEY = "ng-library-added";
-const STATE_KEY = "ng-library-state"; // { [callNo]: "active" | "archived" | "deleted" } — overrides projects.js
+const STATE_KEY = "ng-library-state"; // { [id]: "active" | "archived" | "deleted" } — overrides projects.js
+const ORDER_KEY = "ng-library-order"; // [id, ...] — grid order; unknown ids append in projects.js order
 
 const STATUS_LABELS = {
   live: "Live",
@@ -25,12 +27,18 @@ const checkoutOverlay = document.getElementById("checkoutOverlay");
 let currentProject = null;
 let activeFilter = "all";
 
-function addedProjects() {
+/* ——— storage ——— */
+
+function readJson(key, fallback) {
   try {
-    return JSON.parse(localStorage.getItem(LS_KEY)) || [];
+    return JSON.parse(localStorage.getItem(key)) ?? fallback;
   } catch {
-    return [];
+    return fallback;
   }
+}
+
+function addedProjects() {
+  return readJson(LS_KEY, []);
 }
 
 function saveAdded(list) {
@@ -38,34 +46,82 @@ function saveAdded(list) {
 }
 
 function stateOverrides() {
-  try {
-    return JSON.parse(localStorage.getItem(STATE_KEY)) || {};
-  } catch {
-    return {};
-  }
+  return readJson(STATE_KEY, {});
 }
 
-function setState(callNo, state) {
+function setState(id, state) {
   const s = stateOverrides();
-  if (state === null) delete s[callNo];
-  else s[callNo] = state;
+  if (state === null) delete s[id];
+  else s[id] = state;
   localStorage.setItem(STATE_KEY, JSON.stringify(s));
 }
 
 function projectState(p) {
-  return stateOverrides()[p.callNo] || (p.archived ? "archived" : "active");
+  return stateOverrides()[p.id] || (p.archived ? "archived" : "active");
 }
+
+// Earlier versions keyed identity on the tile number ("01".."08"). Remap to ids.
+function migrateLegacyState() {
+  const added = addedProjects();
+  let addedChanged = false;
+  added.forEach((p) => {
+    if (!p.id) {
+      p.id = "added-" + (p.callNo || Math.random().toString(36).slice(2, 8));
+      addedChanged = true;
+    }
+  });
+  if (addedChanged) saveAdded(added);
+
+  const s = stateOverrides();
+  let stateChanged = false;
+  for (const key of Object.keys(s)) {
+    if (!/^\d+$/.test(key)) continue;
+    const idx = parseInt(key, 10) - 1;
+    const target = PROJECTS[idx] || added.find((p) => p.callNo === key);
+    if (target) s[target.id] = s[key];
+    delete s[key];
+    stateChanged = true;
+  }
+  if (stateChanged) localStorage.setItem(STATE_KEY, JSON.stringify(s));
+}
+
+/* ——— ordering ——— */
 
 function allProjects() {
   return PROJECTS.concat(addedProjects());
 }
 
+function orderedProjects() {
+  const saved = readJson(ORDER_KEY, []);
+  const byId = new Map(allProjects().map((p) => [p.id, p]));
+  const out = [];
+  saved.forEach((id) => {
+    if (byId.has(id)) {
+      out.push(byId.get(id));
+      byId.delete(id);
+    }
+  });
+  byId.forEach((p) => out.push(p));
+  return out;
+}
+
+function saveOrder(ids) {
+  localStorage.setItem(ORDER_KEY, JSON.stringify(ids));
+}
+
 function activeProjects() {
-  return allProjects().filter((p) => projectState(p) === "active");
+  return orderedProjects().filter((p) => projectState(p) === "active");
 }
 
 function archivedProjects() {
-  return allProjects().filter((p) => projectState(p) === "archived");
+  return orderedProjects().filter((p) => projectState(p) === "archived");
+}
+
+// positional numbers: active projects count 01..N in grid order; archive numbers its own row
+function numberFor(p) {
+  const list = projectState(p) === "archived" ? archivedProjects() : activeProjects();
+  const idx = list.findIndex((x) => x.id === p.id);
+  return String((idx < 0 ? list.length : idx) + 1).padStart(2, "0");
 }
 
 function categoryLabel(id) {
@@ -125,11 +181,13 @@ function renderMosaic() {
     btn.type = "button";
     const size = inArchive ? "small" : p.tile.size || "small";
     btn.className = `tile size-${size}${isDarkInk(p) ? " ink-dark" : ""}${inArchive ? " tile-archived" : ""}`;
+    btn.dataset.id = p.id;
+    btn.draggable = true;
     btn.style.setProperty("--tile", p.tile.color);
     btn.style.setProperty("--stagger", (i * 0.04).toFixed(2) + "s");
-    btn.setAttribute("aria-label", `${p.title} — open details`);
+    btn.setAttribute("aria-label", `${p.title} — open details. Drag to reorder.`);
     btn.innerHTML =
-      `<span class="tile-num">${escapeHtml(p.callNo)}</span>` +
+      `<span class="tile-num">${numberFor(p)}</span>` +
       `<span class="tile-status${p.status === "live" ? " st-live" : ""}">${STATUS_LABELS[p.status] || p.status}</span>` +
       `<h3 class="tile-name">${escapeHtml(p.title)}</h3>` +
       (p.hook ? `<p class="tile-hook">${escapeHtml(p.hook)}</p>` : "");
@@ -148,8 +206,78 @@ function renderMosaic() {
   }
 
   const n = activeProjects().length;
-  document.getElementById("tileCount").textContent = `${n} ${n === 1 ? "project" : "projects"} shipped`;
+  document.getElementById("tileCount").textContent =
+    `${n} ${n === 1 ? "project" : "projects"} shipped · drag tiles to rearrange`;
 }
+
+/* ——— drag to reorder ——— */
+
+let dragEl = null;
+let lastSwap = null;
+
+function flipMove(mutate) {
+  const tiles = [...mosaicEl.querySelectorAll(".tile")];
+  const before = new Map(tiles.map((el) => [el, el.getBoundingClientRect()]));
+  mutate();
+  if (PREFERS_REDUCED_MOTION) return;
+  tiles.forEach((el) => {
+    const b = before.get(el);
+    const a = el.getBoundingClientRect();
+    const dx = b.left - a.left;
+    const dy = b.top - a.top;
+    if (dx || dy) {
+      el.animate(
+        [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }],
+        { duration: 230, easing: "cubic-bezier(0.2, 0.9, 0.3, 1)" }
+      );
+    }
+  });
+}
+
+mosaicEl.addEventListener("dragstart", (e) => {
+  const tile = e.target.closest(".tile[data-id]");
+  if (!tile) return;
+  dragEl = tile;
+  lastSwap = null;
+  e.dataTransfer.effectAllowed = "move";
+  e.dataTransfer.setData("text/plain", tile.dataset.id);
+  requestAnimationFrame(() => tile.classList.add("dragging"));
+});
+
+mosaicEl.addEventListener("dragover", (e) => {
+  if (!dragEl) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = "move";
+  const target = e.target.closest(".tile[data-id]");
+  if (!target || target === dragEl) return;
+  const key = target.dataset.id;
+  if (key === lastSwap) return; // don't thrash while hovering the same tile
+  lastSwap = key;
+  const after = dragEl.compareDocumentPosition(target) & Node.DOCUMENT_POSITION_FOLLOWING;
+  flipMove(() => {
+    if (after) target.after(dragEl);
+    else target.before(dragEl);
+  });
+});
+
+mosaicEl.addEventListener("drop", (e) => e.preventDefault());
+
+mosaicEl.addEventListener("dragend", () => {
+  if (!dragEl) return;
+  dragEl.classList.remove("dragging");
+  dragEl = null;
+  lastSwap = null;
+
+  // merge the visible sequence back into the global order at the same slots
+  const visibleIds = [...mosaicEl.querySelectorAll(".tile[data-id]")].map((el) => el.dataset.id);
+  const globalIds = orderedProjects().map((p) => p.id);
+  const slots = globalIds
+    .map((id, i) => (visibleIds.includes(id) ? i : -1))
+    .filter((i) => i >= 0);
+  slots.forEach((slot, i) => { globalIds[slot] = visibleIds[i]; });
+  saveOrder(globalIds);
+  renderMosaic(); // renumber every tile for its new position
+});
 
 /* ——— detail sheet ——— */
 
@@ -161,7 +289,7 @@ function openCard(p) {
   band.style.setProperty("--tile", p.tile.color);
   band.classList.toggle("ink-dark", dark);
 
-  document.getElementById("cardCallNo").textContent = p.callNo;
+  document.getElementById("cardCallNo").textContent = numberFor(p);
   const stamp = document.getElementById("cardStamp");
   stamp.textContent = STATUS_LABELS[p.status] || p.status;
   stamp.className = `chip${p.status === "live" ? " st-live" : ""}`;
@@ -227,13 +355,13 @@ document.getElementById("btnArchive").addEventListener("click", () => {
   const p = currentProject;
   if (!p) return;
   const wasArchived = projectState(p) === "archived";
-  setState(p.callNo, wasArchived ? "active" : "archived");
+  setState(p.id, wasArchived ? "active" : "archived");
   cardDialog.close();
   renderTabs();
   renderMosaic();
   showToast(
     wasArchived ? `${p.title} restored` : `${p.title} archived — it's in the Archive tab`,
-    () => setState(p.callNo, wasArchived ? "archived" : "active")
+    () => setState(p.id, wasArchived ? "archived" : "active")
   );
 });
 
@@ -245,14 +373,13 @@ document.getElementById("btnDelete").addEventListener("click", () => {
   let undo;
   if (p._local) {
     // browser-added: remove the object itself
-    const before = addedProjects();
-    saveAdded(before.filter((x) => x.callNo !== p.callNo));
-    setState(p.callNo, null);
-    undo = () => { saveAdded(addedProjects().concat([p])); setState(p.callNo, "archived"); };
+    saveAdded(addedProjects().filter((x) => x.id !== p.id));
+    setState(p.id, null);
+    undo = () => { saveAdded(addedProjects().concat([p])); setState(p.id, "archived"); };
   } else {
     // baked-in: tombstone it in this browser; ask Claude to drop it from projects.js for everyone
-    setState(p.callNo, "deleted");
-    undo = () => setState(p.callNo, "archived");
+    setState(p.id, "deleted");
+    undo = () => setState(p.id, "archived");
   }
 
   cardDialog.close();
@@ -280,7 +407,7 @@ document.getElementById("btnCheckout").addEventListener("click", () => {
   cardDialog.close();
   checkoutOverlay.style.setProperty("--tile", p.tile.color);
   checkoutOverlay.classList.toggle("ink-dark", isDarkInk(p));
-  document.getElementById("launchNum").textContent = p.callNo;
+  document.getElementById("launchNum").textContent = numberFor(p);
   document.getElementById("checkoutTitle").textContent = p.title;
   checkoutOverlay.hidden = false;
 
@@ -322,11 +449,12 @@ addDialog.addEventListener("click", (e) => {
 addForm.addEventListener("submit", () => {
   const data = new FormData(addForm);
   const added = addedProjects();
-  const num = PROJECTS.length + added.length + 1;
+  const title = data.get("title").trim();
+  const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "project";
 
   added.push({
-    callNo: String(num).padStart(2, "0"),
-    title: data.get("title").trim(),
+    id: `${slug}-${Date.now().toString(36)}`,
+    title,
     category: data.get("category"),
     status: data.get("status"),
     url: data.get("url")?.trim() || null,
@@ -346,6 +474,7 @@ addForm.addEventListener("submit", () => {
 
 /* ——— boot ——— */
 
+migrateLegacyState();
 buildAddForm();
 renderTabs();
 renderMosaic();
@@ -354,11 +483,11 @@ renderMosaic();
 if (location.hash === "#debug-card") openCard(PROJECTS[3]);
 if (location.hash === "#debug-add") openAddDialog();
 if (location.hash === "#debug-archive") {
-  setState("02", "archived");
-  setState("05", "archived");
+  setState("alpr-bid-feed-brief", "archived");
+  setState("pressroom", "archived");
   activeFilter = "archive";
   renderTabs();
   renderMosaic();
-  setState("02", null); // screenshot helper only — don't persist
-  setState("05", null);
+  setState("alpr-bid-feed-brief", null); // screenshot helper only — don't persist
+  setState("pressroom", null);
 }

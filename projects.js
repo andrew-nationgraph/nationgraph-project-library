@@ -15,7 +15,7 @@ const CATEGORIES = [
 
 const PROJECTS = [
   {
-    callNo: "01",
+    id: "top-ten-free-signals",
     title: "Top Ten Free Signals",
     category: "demand",
     status: "live",
@@ -28,7 +28,7 @@ const PROJECTS = [
     tile: { color: "#DE5246", size: "big" },
   },
   {
-    callNo: "02",
+    id: "alpr-bid-feed-brief",
     title: "ALPR Bid Feed Brief",
     category: "demand",
     status: "live",
@@ -41,7 +41,7 @@ const PROJECTS = [
     tile: { color: "#54A29A", size: "small" },
   },
   {
-    callNo: "03",
+    id: "sdr-list-builder",
     title: "SDR List Builder",
     category: "demand",
     status: "repo",
@@ -54,7 +54,7 @@ const PROJECTS = [
     tile: { color: "#F0E6D2", size: "wide", ink: "dark" },
   },
   {
-    callNo: "04",
+    id: "nationgraph-aeo-blog",
     title: "NationGraph AEO Blog",
     category: "content",
     status: "live",
@@ -67,7 +67,7 @@ const PROJECTS = [
     tile: { color: "#33507A", size: "big" },
   },
   {
-    callNo: "05",
+    id: "pressroom",
     title: "Pressroom",
     category: "content",
     status: "live",
@@ -81,7 +81,7 @@ const PROJECTS = [
     tile: { color: "#7D5390", size: "tall" },
   },
   {
-    callNo: "06",
+    id: "signals-desk",
     title: "Signals Desk",
     category: "internal",
     status: "live",
@@ -94,7 +94,7 @@ const PROJECTS = [
     tile: { color: "#4E86B8", size: "wide" },
   },
   {
-    callNo: "07",
+    id: "demo-build-bot",
     title: "Demo Build Bot",
     category: "internal",
     status: "internal",
@@ -107,7 +107,7 @@ const PROJECTS = [
     tile: { color: "#2F3237", size: "tall" },
   },
   {
-    callNo: "08",
+    id: "bike-simulator",
     title: "Bike Simulator",
     category: "afterhours",
     status: "live",
