@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NationGraph Project Library</title>
+  <meta name="description" content="Every project on one shelf. Pull a book to see what it does, why it exists, and check it out." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Young+Serif&family=Oswald:wght@400;500&family=IBM+Plex+Mono:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📚</text></svg>" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <div class="lamplight" aria-hidden="true"></div>
+
+  <header class="masthead">
+    <p class="masthead-eyebrow">NationGraph · Growth</p>
+    <h1 class="masthead-title">NationGraph Project Library</h1>
+    <p class="masthead-sub">Everything shipped, on one shelf. Pull a book to read its card, then check it out.</p>
+    <button class="btn-add" id="btnAdd" type="button">＋ Add new project</button>
+  </header>
+
+  <main class="stacks" id="stacks" aria-label="Project shelves">
+    <!-- shelves rendered by app.js -->
+  </main>
+
+  <footer class="colophon">
+    <p>Maintained by Andrew Boston · built with Claude Code · <span id="bookCount"></span></p>
+  </footer>
+
+  <!-- Catalog card dialog -->
+  <dialog class="card-dialog" id="cardDialog" aria-labelledby="cardTitle">
+    <article class="catalog-card">
+      <header class="card-head">
+        <span class="card-callno" id="cardCallNo"></span>
+        <span class="card-stamp" id="cardStamp"></span>
+        <button class="card-close" id="cardClose" type="button" aria-label="Put the book back">×</button>
+      </header>
+      <div class="card-rule-red" aria-hidden="true"></div>
+      <h2 class="card-title" id="cardTitle"></h2>
+      <p class="card-shelf-line" id="cardShelfLine"></p>
+
+      <dl class="card-fields">
+        <dt>What it is</dt>
+        <dd id="cardWhat"></dd>
+        <dt>The problem</dt>
+        <dd id="cardProblem"></dd>
+        <dt>Why it matters</dt>
+        <dd id="cardWhy"></dd>
+        <dt>Built with</dt>
+        <dd id="cardStack"></dd>
+      </dl>
+
+      <p class="card-note" id="cardNote" hidden></p>
+
+      <footer class="card-foot">
+        <button class="btn-checkout" id="btnCheckout" type="button">Check it out ↗</button>
+        <span class="card-url" id="cardUrl"></span>
+        <button class="btn-remove" id="btnRemove" type="button" hidden>Remove from my shelf</button>
+      </footer>
+    </article>
+  </dialog>
+
+  <!-- Add project dialog -->
+  <dialog class="card-dialog" id="addDialog" aria-labelledby="addTitle">
+    <form class="catalog-card add-card" id="addForm" method="dialog">
+      <header class="card-head">
+        <span class="card-callno">New acquisition</span>
+        <button class="card-close" id="addClose" type="button" aria-label="Cancel">×</button>
+      </header>
+      <div class="card-rule-red" aria-hidden="true"></div>
+      <h2 class="card-title" id="addTitle">Add a project</h2>
+      <p class="card-shelf-line">Saves to this browser right away. Ask Claude to bake it into the site so everyone sees it.</p>
+
+      <div class="add-grid">
+        <label>Title
+          <input name="title" required maxlength="60" placeholder="Project name" />
+        </label>
+        <label>Link
+          <input name="url" type="url" placeholder="https://… (leave blank if internal)" />
+        </label>
+        <label>Shelf
+          <select name="shelf" id="addShelfSelect"></select>
+        </label>
+        <label>Status
+          <select name="status">
+            <option value="live">Live</option>
+            <option value="wip">In progress</option>
+            <option value="repo">Repo</option>
+            <option value="internal">Internal</option>
+          </select>
+        </label>
+        <label class="add-wide">What it is
+          <textarea name="what" rows="2" required placeholder="One or two sentences."></textarea>
+        </label>
+        <label class="add-wide">The problem it solves
+          <textarea name="problem" rows="2" placeholder="What was broken or slow before."></textarea>
+        </label>
+        <label class="add-wide">Why it matters
+          <textarea name="why" rows="2" placeholder="The payoff."></textarea>
+        </label>
+        <label class="add-wide">Built with
+          <input name="stack" placeholder="e.g. Claude · HubSpot · Vercel" />
+        </label>
+        <fieldset class="swatches add-wide">
+          <legend>Spine color</legend>
+          <!-- swatch inputs rendered by app.js -->
+        </fieldset>
+      </div>
+
+      <footer class="card-foot">
+        <button class="btn-checkout" type="submit">Shelve it</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- Checkout loading overlay -->
+  <div class="checkout-overlay" id="checkoutOverlay" hidden>
+    <div class="dueslip">
+      <p class="dueslip-head">Circulation desk</p>
+      <p class="dueslip-title" id="checkoutTitle"></p>
+      <div class="dueslip-stamp" id="checkoutStamp">Checked out</div>
+      <p class="dueslip-sub">Opening in a new tab…</p>
+    </div>
+  </div>
+
+  <script src="projects.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
