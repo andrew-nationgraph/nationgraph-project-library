@@ -4,136 +4,135 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NationGraph Project Library</title>
-  <meta name="description" content="Every project on one shelf. Pull a book to see what it does, why it exists, and check it out." />
+  <meta name="description" content="Every project in one grid. Open a tile to see what it does, why it exists, and launch it." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Young+Serif&family=Oswald:wght@400;500&family=IBM+Plex+Mono:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📚</text></svg>" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
 
-  <div class="lamplight" aria-hidden="true"></div>
-  <canvas id="dust" aria-hidden="true"></canvas>
-  <div class="flashlight" id="flashlight" aria-hidden="true"></div>
-
-  <button class="lamp-chain" id="lampChain" type="button" aria-pressed="false"
-          aria-label="Pull the lamp chain" title="Pull the lamp chain">
-    <span class="chain-cord" aria-hidden="true"></span>
-    <span class="chain-handle" aria-hidden="true"></span>
-  </button>
-
-  <header class="masthead">
-    <p class="masthead-eyebrow">NationGraph · Growth</p>
-    <h1 class="masthead-title">NationGraph Project Library</h1>
-    <p class="masthead-sub">Everything shipped, on one shelf. Pull a book to read its card, then check it out.</p>
-    <div class="masthead-actions">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="wordmark">
+        <span class="wordmark-ng">NationGraph</span>
+        <span class="wordmark-lib">Project Library</span>
+      </div>
       <button class="btn-add" id="btnAdd" type="button">＋ Add new project</button>
-      <button class="btn-add btn-sound" id="btnSound" type="button" aria-pressed="false">Sound: off</button>
     </div>
+    <nav class="tabs" id="tabs" aria-label="Filter by category">
+      <!-- tabs rendered by app.js -->
+    </nav>
   </header>
 
-  <main class="stacks" id="stacks" aria-label="Project shelves">
-    <!-- shelves rendered by app.js -->
-  </main>
+  <main class="mosaic" id="mosaic" aria-label="Projects"></main>
 
   <footer class="colophon">
-    <p>Maintained by Andrew Boston · built with Claude Code · <span id="bookCount"></span></p>
+    <p>Maintained by Andrew Boston · built with Claude Code · <span id="tileCount"></span></p>
   </footer>
 
-  <!-- Catalog card dialog -->
-  <dialog class="card-dialog" id="cardDialog" aria-labelledby="cardTitle">
-    <article class="catalog-card">
-      <header class="card-head">
-        <span class="card-callno" id="cardCallNo"></span>
-        <span class="card-stamp" id="cardStamp"></span>
-        <button class="card-close" id="cardClose" type="button" aria-label="Put the book back">×</button>
+  <!-- Project detail sheet -->
+  <dialog class="sheet-dialog" id="cardDialog" aria-labelledby="cardTitle">
+    <article class="sheet">
+      <header class="sheet-band" id="sheetBand">
+        <span class="sheet-num" id="cardCallNo" aria-hidden="true"></span>
+        <button class="sheet-close" id="cardClose" type="button" aria-label="Close">×</button>
+        <div class="sheet-band-text">
+          <span class="chip" id="cardStamp"></span>
+          <h2 class="sheet-title" id="cardTitle"></h2>
+          <p class="sheet-cat" id="cardShelfLine"></p>
+        </div>
       </header>
-      <div class="card-rule-red" aria-hidden="true"></div>
-      <h2 class="card-title" id="cardTitle"></h2>
-      <p class="card-shelf-line" id="cardShelfLine"></p>
 
-      <dl class="card-fields">
-        <dt>What it is</dt>
-        <dd id="cardWhat"></dd>
-        <dt>The problem</dt>
-        <dd id="cardProblem"></dd>
-        <dt>Why it matters</dt>
-        <dd id="cardWhy"></dd>
-        <dt>Built with</dt>
-        <dd id="cardStack"></dd>
-      </dl>
+      <div class="sheet-body">
+        <dl class="sheet-fields">
+          <dt>What it is</dt>
+          <dd id="cardWhat"></dd>
+          <dt>The problem</dt>
+          <dd id="cardProblem"></dd>
+          <dt>Why it matters</dt>
+          <dd id="cardWhy"></dd>
+          <dt>Built with</dt>
+          <dd id="cardStack"></dd>
+        </dl>
+        <p class="sheet-note" id="cardNote" hidden></p>
+      </div>
 
-      <p class="card-note" id="cardNote" hidden></p>
-
-      <footer class="card-foot">
-        <button class="btn-checkout" id="btnCheckout" type="button">Check it out ↗</button>
-        <span class="card-url" id="cardUrl"></span>
-        <button class="btn-remove" id="btnRemove" type="button" hidden>Remove from my shelf</button>
+      <footer class="sheet-foot">
+        <button class="btn-open" id="btnCheckout" type="button">Open project ↗</button>
+        <span class="sheet-url" id="cardUrl"></span>
+        <button class="btn-remove" id="btnRemove" type="button" hidden>Remove</button>
       </footer>
     </article>
   </dialog>
 
   <!-- Add project dialog -->
-  <dialog class="card-dialog" id="addDialog" aria-labelledby="addTitle">
-    <form class="catalog-card add-card" id="addForm" method="dialog">
-      <header class="card-head">
-        <span class="card-callno">New acquisition</span>
-        <button class="card-close" id="addClose" type="button" aria-label="Cancel">×</button>
+  <dialog class="sheet-dialog" id="addDialog" aria-labelledby="addTitle">
+    <form class="sheet add-sheet" id="addForm" method="dialog">
+      <header class="sheet-band add-band">
+        <button class="sheet-close" id="addClose" type="button" aria-label="Cancel">×</button>
+        <div class="sheet-band-text">
+          <h2 class="sheet-title" id="addTitle">Add a project</h2>
+          <p class="sheet-cat">Saves to this browser right away. Ask Claude to bake it into the site so everyone sees it.</p>
+        </div>
       </header>
-      <div class="card-rule-red" aria-hidden="true"></div>
-      <h2 class="card-title" id="addTitle">Add a project</h2>
-      <p class="card-shelf-line">Saves to this browser right away. Ask Claude to bake it into the site so everyone sees it.</p>
 
-      <div class="add-grid">
-        <label>Title
-          <input name="title" required maxlength="60" placeholder="Project name" />
-        </label>
-        <label>Link
-          <input name="url" type="url" placeholder="https://… (leave blank if internal)" />
-        </label>
-        <label>Shelf
-          <select name="shelf" id="addShelfSelect"></select>
-        </label>
-        <label>Status
-          <select name="status">
-            <option value="live">Live</option>
-            <option value="wip">In progress</option>
-            <option value="repo">Repo</option>
-            <option value="internal">Internal</option>
-          </select>
-        </label>
-        <label class="add-wide">What it is
-          <textarea name="what" rows="2" required placeholder="One or two sentences."></textarea>
-        </label>
-        <label class="add-wide">The problem it solves
-          <textarea name="problem" rows="2" placeholder="What was broken or slow before."></textarea>
-        </label>
-        <label class="add-wide">Why it matters
-          <textarea name="why" rows="2" placeholder="The payoff."></textarea>
-        </label>
-        <label class="add-wide">Built with
-          <input name="stack" placeholder="e.g. Claude · HubSpot · Vercel" />
-        </label>
-        <fieldset class="swatches add-wide">
-          <legend>Spine color</legend>
-          <!-- swatch inputs rendered by app.js -->
-        </fieldset>
+      <div class="sheet-body">
+        <div class="add-grid">
+          <label>Title
+            <input name="title" required maxlength="60" placeholder="Project name" />
+          </label>
+          <label>Link
+            <input name="url" type="url" placeholder="https://… (blank if internal)" />
+          </label>
+          <label>Category
+            <select name="category" id="addCategorySelect"></select>
+          </label>
+          <label>Status
+            <select name="status">
+              <option value="live">Live</option>
+              <option value="wip">In progress</option>
+              <option value="repo">Repo</option>
+              <option value="internal">Internal</option>
+            </select>
+          </label>
+          <label class="add-wide">One-line hook
+            <input name="hook" maxlength="80" placeholder="The tile caption." />
+          </label>
+          <label class="add-wide">What it is
+            <textarea name="what" rows="2" required placeholder="One or two sentences."></textarea>
+          </label>
+          <label class="add-wide">The problem it solves
+            <textarea name="problem" rows="2" placeholder="What was broken or slow before."></textarea>
+          </label>
+          <label class="add-wide">Why it matters
+            <textarea name="why" rows="2" placeholder="The payoff."></textarea>
+          </label>
+          <label class="add-wide">Built with
+            <input name="stack" placeholder="e.g. Claude · HubSpot · Vercel" />
+          </label>
+          <fieldset class="swatches add-wide">
+            <legend>Tile color</legend>
+            <!-- swatch inputs rendered by app.js -->
+          </fieldset>
+        </div>
       </div>
 
-      <footer class="card-foot">
-        <button class="btn-checkout" type="submit">Shelve it</button>
+      <footer class="sheet-foot">
+        <button class="btn-open" type="submit">Add to the grid</button>
       </footer>
     </form>
   </dialog>
 
-  <!-- Checkout loading overlay -->
-  <div class="checkout-overlay" id="checkoutOverlay" hidden>
-    <div class="dueslip">
-      <p class="dueslip-head">Circulation desk</p>
-      <p class="dueslip-title" id="checkoutTitle"></p>
-      <div class="dueslip-stamp" id="checkoutStamp">Checked out</div>
-      <p class="dueslip-sub">Opening in a new tab…</p>
+  <!-- Launch overlay -->
+  <div class="launch-overlay" id="checkoutOverlay" hidden>
+    <span class="launch-num" id="launchNum" aria-hidden="true"></span>
+    <div class="launch-text">
+      <p class="launch-kicker">Opening</p>
+      <p class="launch-title" id="checkoutTitle"></p>
+      <div class="launch-bar" aria-hidden="true"><span></span></div>
+      <p class="launch-sub">In a new tab…</p>
     </div>
   </div>
 
