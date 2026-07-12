@@ -63,6 +63,7 @@
         <button class="btn-open" id="btnCheckout" type="button">Open project ↗</button>
         <span class="sheet-url" id="cardUrl"></span>
         <span class="sheet-foot-actions">
+          <button class="btn-quiet" id="btnEdit" type="button">Edit</button>
           <button class="btn-quiet" id="btnArchive" type="button">Archive</button>
           <button class="btn-quiet btn-danger" id="btnDelete" type="button" hidden>Delete forever</button>
         </span>
@@ -77,7 +78,7 @@
         <button class="sheet-close" id="addClose" type="button" aria-label="Cancel">×</button>
         <div class="sheet-band-text">
           <h2 class="sheet-title" id="addTitle">Add a project</h2>
-          <p class="sheet-cat">Saves to this browser right away. Ask Claude to bake it into the site so everyone sees it.</p>
+          <p class="sheet-cat" id="addSubtitle">Saves to this browser right away. Ask Claude to bake it into the site so everyone sees it.</p>
         </div>
       </header>
 
@@ -123,7 +124,7 @@
       </div>
 
       <footer class="sheet-foot">
-        <button class="btn-open" type="submit">Add to the grid</button>
+        <button class="btn-open" type="submit" id="addSubmit">Add to the grid</button>
       </footer>
     </form>
   </dialog>

@@ -4,6 +4,7 @@
 const LS_KEY = "ng-library-added";
 const STATE_KEY = "ng-library-state"; // { [id]: "active" | "archived" | "deleted" } — overrides projects.js
 const ORDER_KEY = "ng-library-order"; // [id, ...] — grid order; unknown ids append in projects.js order
+const EDIT_KEY = "ng-library-edits"; // { [id]: partial project } — field overrides on top of projects.js
 
 const STATUS_LABELS = {
   live: "Live",
@@ -85,10 +86,29 @@ function migrateLegacyState() {
   if (stateChanged) localStorage.setItem(STATE_KEY, JSON.stringify(s));
 }
 
+/* ——— edits overlay ——— */
+
+function editOverrides() {
+  return readJson(EDIT_KEY, {});
+}
+
+function setEdit(id, patch) {
+  const e = editOverrides();
+  if (patch === null) delete e[id];
+  else e[id] = patch;
+  localStorage.setItem(EDIT_KEY, JSON.stringify(e));
+}
+
+function withEdits(p) {
+  const e = editOverrides()[p.id];
+  if (!e) return p;
+  return { ...p, ...e, tile: { ...p.tile, ...(e.tile || {}) } };
+}
+
 /* ——— ordering ——— */
 
 function allProjects() {
-  return PROJECTS.concat(addedProjects());
+  return PROJECTS.concat(addedProjects()).map(withEdits);
 }
 
 function orderedProjects() {
@@ -351,6 +371,13 @@ document.getElementById("toastUndo").addEventListener("click", () => {
   renderMosaic();
 });
 
+document.getElementById("btnEdit").addEventListener("click", () => {
+  if (!currentProject) return;
+  const p = currentProject;
+  cardDialog.close();
+  openEditDialog(p);
+});
+
 document.getElementById("btnArchive").addEventListener("click", () => {
   const p = currentProject;
   if (!p) return;
@@ -375,6 +402,7 @@ document.getElementById("btnDelete").addEventListener("click", () => {
     // browser-added: remove the object itself
     saveAdded(addedProjects().filter((x) => x.id !== p.id));
     setState(p.id, null);
+    setEdit(p.id, null);
     undo = () => { saveAdded(addedProjects().concat([p])); setState(p.id, "archived"); };
   } else {
     // baked-in: tombstone it in this browser; ask Claude to drop it from projects.js for everyone
@@ -418,11 +446,43 @@ document.getElementById("btnCheckout").addEventListener("click", () => {
   }, PREFERS_REDUCED_MOTION ? 300 : 1450);
 });
 
-/* ——— add a project ——— */
+/* ——— add / edit a project ——— */
+
+let editingId = null;
+
+function setFormMode(editing) {
+  document.getElementById("addTitle").textContent = editing ? `Edit ${editing.title}` : "Add a project";
+  document.getElementById("addSubtitle").textContent = editing
+    ? "Changes save to this browser right away. Ask Claude to bake them in for everyone."
+    : "Saves to this browser right away. Ask Claude to bake it into the site so everyone sees it.";
+  document.getElementById("addSubmit").textContent = editing ? "Save changes" : "Add to the grid";
+}
 
 function openAddDialog() {
+  editingId = null;
   addForm.reset();
+  setFormMode(null);
   document.querySelector(".swatch-row input")?.click();
+  addDialog.showModal();
+}
+
+function openEditDialog(p) {
+  editingId = p.id;
+  addForm.reset();
+  setFormMode(p);
+  addForm.elements.title.value = p.title;
+  addForm.elements.url.value = p.url || "";
+  addForm.elements.category.value = p.category;
+  addForm.elements.status.value = p.status;
+  addForm.elements.hook.value = p.hook || "";
+  addForm.elements.what.value = p.what || "";
+  addForm.elements.problem.value = p.problem || "";
+  addForm.elements.why.value = p.why || "";
+  addForm.elements.stack.value = p.stack || "";
+  // check the matching swatch; an off-palette color just keeps its value on save
+  addForm.querySelectorAll(".swatch-row input").forEach((r) => {
+    r.checked = r.value.toLowerCase() === p.tile.color.toLowerCase();
+  });
   addDialog.showModal();
 }
 
@@ -448,12 +508,8 @@ addDialog.addEventListener("click", (e) => {
 
 addForm.addEventListener("submit", () => {
   const data = new FormData(addForm);
-  const added = addedProjects();
   const title = data.get("title").trim();
-  const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "project";
-
-  added.push({
-    id: `${slug}-${Date.now().toString(36)}`,
+  const fields = {
     title,
     category: data.get("category"),
     status: data.get("status"),
@@ -463,6 +519,25 @@ addForm.addEventListener("submit", () => {
     problem: data.get("problem")?.trim() || "",
     why: data.get("why")?.trim() || "",
     stack: data.get("stack")?.trim() || "",
+  };
+
+  if (editingId) {
+    const original = allProjects().find((p) => p.id === editingId);
+    const prior = editOverrides()[editingId] || null;
+    const color = data.get("tileColor") || original.tile.color;
+    setEdit(editingId, { ...fields, tile: { color } });
+    editingId = null;
+    renderTabs();
+    renderMosaic();
+    showToast(`${title} updated`, () => setEdit(original.id, prior));
+    return;
+  }
+
+  const added = addedProjects();
+  const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "project";
+  added.push({
+    id: `${slug}-${Date.now().toString(36)}`,
+    ...fields,
     tile: { color: data.get("tileColor") || SWATCH_COLORS[0], size: "small" },
     _local: true,
   });
