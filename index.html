@@ -62,7 +62,10 @@
       <footer class="sheet-foot">
         <button class="btn-open" id="btnCheckout" type="button">Open project ↗</button>
         <span class="sheet-url" id="cardUrl"></span>
-        <button class="btn-remove" id="btnRemove" type="button" hidden>Remove</button>
+        <span class="sheet-foot-actions">
+          <button class="btn-quiet" id="btnArchive" type="button">Archive</button>
+          <button class="btn-quiet btn-danger" id="btnDelete" type="button" hidden>Delete forever</button>
+        </span>
       </footer>
     </article>
   </dialog>
@@ -124,6 +127,11 @@
       </footer>
     </form>
   </dialog>
+
+  <div class="toast" id="toast" role="status" hidden>
+    <span id="toastMsg"></span>
+    <button class="toast-undo" id="toastUndo" type="button">Undo</button>
+  </div>
 
   <!-- Launch overlay -->
   <div class="launch-overlay" id="checkoutOverlay" hidden>

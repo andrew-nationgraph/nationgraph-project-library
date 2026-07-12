@@ -405,16 +405,68 @@ body {
   word-break: break-all;
 }
 
-.btn-remove {
-  margin-left: auto;
-  font-family: "IBM Plex Mono", monospace;
-  font-size: 0.7rem;
-  color: var(--accent);
+.sheet-foot-actions { margin-left: auto; display: flex; gap: 0.5rem; }
+
+.btn-quiet {
+  font-family: "Archivo", sans-serif;
+  font-weight: 600;
+  font-size: 0.78rem;
+  color: var(--muted);
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.5rem 0.85rem;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+.btn-quiet:hover { color: var(--ink); border-color: var(--muted); }
+.btn-quiet:focus-visible { outline: 2.5px solid var(--ink); outline-offset: 2px; }
+.btn-danger:hover { color: var(--accent); border-color: var(--accent); }
+
+/* archived tiles sit in cold storage */
+.tile-archived {
+  filter: grayscale(0.85);
+  opacity: 0.75;
+}
+.tile-archived:hover { filter: grayscale(0.4); opacity: 1; }
+
+/* ——— toast ——— */
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 1.6rem;
+  transform: translateX(-50%);
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  background: var(--ink);
+  color: #fff;
+  font-size: 0.84rem;
+  font-weight: 600;
+  border-radius: 12px;
+  padding: 0.75rem 1.1rem;
+  box-shadow: 0 14px 34px rgba(20, 21, 26, 0.35);
+  animation: toast-in 0.25s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+.toast[hidden] { display: none; }
+@keyframes toast-in {
+  from { opacity: 0; transform: translateX(-50%) translateY(12px); }
+}
+
+.toast-undo {
+  font-family: "Archivo", sans-serif;
+  font-weight: 700;
+  font-size: 0.8rem;
+  color: #8FC7FF;
   background: none;
   border: none;
   cursor: pointer;
-  text-decoration: underline;
+  padding: 0.1rem 0.2rem;
 }
+.toast-undo:hover { text-decoration: underline; }
+.toast-undo:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
 /* ——— add form ——— */
 
@@ -578,4 +630,5 @@ body {
   .launch-overlay { animation: none; }
   .launch-bar span { animation: none; transform: scaleX(1); }
   .btn-add, .btn-open { transition: none; }
+  .toast { animation: none; }
 }

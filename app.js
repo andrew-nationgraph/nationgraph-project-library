@@ -1,6 +1,7 @@
 /* NationGraph Project Library — mosaic rendering, detail sheets, launch flow. */
 
 const LS_KEY = "ng-library-added";
+const STATE_KEY = "ng-library-state"; // { [callNo]: "active" | "archived" | "deleted" } — overrides projects.js
 
 const STATUS_LABELS = {
   live: "Live",
@@ -36,8 +37,35 @@ function saveAdded(list) {
   localStorage.setItem(LS_KEY, JSON.stringify(list));
 }
 
+function stateOverrides() {
+  try {
+    return JSON.parse(localStorage.getItem(STATE_KEY)) || {};
+  } catch {
+    return {};
+  }
+}
+
+function setState(callNo, state) {
+  const s = stateOverrides();
+  if (state === null) delete s[callNo];
+  else s[callNo] = state;
+  localStorage.setItem(STATE_KEY, JSON.stringify(s));
+}
+
+function projectState(p) {
+  return stateOverrides()[p.callNo] || (p.archived ? "archived" : "active");
+}
+
 function allProjects() {
   return PROJECTS.concat(addedProjects());
+}
+
+function activeProjects() {
+  return allProjects().filter((p) => projectState(p) === "active");
+}
+
+function archivedProjects() {
+  return allProjects().filter((p) => projectState(p) === "archived");
 }
 
 function categoryLabel(id) {
@@ -56,12 +84,18 @@ function escapeHtml(s) {
 /* ——— tabs ——— */
 
 function renderTabs() {
-  const projects = allProjects();
+  const active = activeProjects();
+  const archived = archivedProjects();
   const tabs = [{ id: "all", label: "All" }, ...CATEGORIES];
+  if (archived.length) tabs.push({ id: "archive", label: "Archive" });
+  if (activeFilter === "archive" && !archived.length) activeFilter = "all";
   tabsEl.innerHTML = "";
   tabs.forEach((t) => {
-    const count = t.id === "all" ? projects.length : projects.filter((p) => p.category === t.id).length;
-    if (t.id !== "all" && count === 0) return;
+    const count =
+      t.id === "all" ? active.length :
+      t.id === "archive" ? archived.length :
+      active.filter((p) => p.category === t.id).length;
+    if (t.id !== "all" && t.id !== "archive" && count === 0) return;
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "tab";
@@ -81,13 +115,16 @@ function renderTabs() {
 
 function renderMosaic() {
   mosaicEl.innerHTML = "";
-  const projects = allProjects().filter((p) => activeFilter === "all" || p.category === activeFilter);
+  const inArchive = activeFilter === "archive";
+  const projects = inArchive
+    ? archivedProjects()
+    : activeProjects().filter((p) => activeFilter === "all" || p.category === activeFilter);
 
   projects.forEach((p, i) => {
     const btn = document.createElement("button");
     btn.type = "button";
-    const size = p.tile.size || "small";
-    btn.className = `tile size-${size}${isDarkInk(p) ? " ink-dark" : ""}`;
+    const size = inArchive ? "small" : p.tile.size || "small";
+    btn.className = `tile size-${size}${isDarkInk(p) ? " ink-dark" : ""}${inArchive ? " tile-archived" : ""}`;
     btn.style.setProperty("--tile", p.tile.color);
     btn.style.setProperty("--stagger", (i * 0.04).toFixed(2) + "s");
     btn.setAttribute("aria-label", `${p.title} — open details`);
@@ -100,15 +137,17 @@ function renderMosaic() {
     mosaicEl.appendChild(btn);
   });
 
-  const ghost = document.createElement("button");
-  ghost.type = "button";
-  ghost.className = "tile tile-ghost size-small";
-  ghost.style.setProperty("--stagger", (projects.length * 0.04).toFixed(2) + "s");
-  ghost.textContent = "＋ Next project";
-  ghost.addEventListener("click", openAddDialog);
-  mosaicEl.appendChild(ghost);
+  if (!inArchive) {
+    const ghost = document.createElement("button");
+    ghost.type = "button";
+    ghost.className = "tile tile-ghost size-small";
+    ghost.style.setProperty("--stagger", (projects.length * 0.04).toFixed(2) + "s");
+    ghost.textContent = "＋ Next project";
+    ghost.addEventListener("click", openAddDialog);
+    mosaicEl.appendChild(ghost);
+  }
 
-  const n = allProjects().length;
+  const n = activeProjects().length;
   document.getElementById("tileCount").textContent = `${n} ${n === 1 ? "project" : "projects"} shipped`;
 }
 
@@ -149,7 +188,9 @@ function openCard(p) {
     urlEl.textContent = "";
   }
 
-  document.getElementById("btnRemove").hidden = !p._local;
+  const archived = projectState(p) === "archived";
+  document.getElementById("btnArchive").textContent = archived ? "Restore" : "Archive";
+  document.getElementById("btnDelete").hidden = !archived;
 
   cardDialog.showModal();
 }
@@ -159,12 +200,65 @@ cardDialog.addEventListener("click", (e) => {
   if (e.target === cardDialog) cardDialog.close();
 });
 
-document.getElementById("btnRemove").addEventListener("click", () => {
-  if (!currentProject?._local) return;
-  saveAdded(addedProjects().filter((p) => p.callNo !== currentProject.callNo));
+/* ——— archive / restore / delete ——— */
+
+const toast = document.getElementById("toast");
+let toastTimer = null;
+let undoAction = null;
+
+function showToast(msg, undo) {
+  document.getElementById("toastMsg").textContent = msg;
+  undoAction = undo || null;
+  document.getElementById("toastUndo").hidden = !undo;
+  toast.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { toast.hidden = true; }, 6000);
+}
+
+document.getElementById("toastUndo").addEventListener("click", () => {
+  undoAction?.();
+  undoAction = null;
+  toast.hidden = true;
+  renderTabs();
+  renderMosaic();
+});
+
+document.getElementById("btnArchive").addEventListener("click", () => {
+  const p = currentProject;
+  if (!p) return;
+  const wasArchived = projectState(p) === "archived";
+  setState(p.callNo, wasArchived ? "active" : "archived");
   cardDialog.close();
   renderTabs();
   renderMosaic();
+  showToast(
+    wasArchived ? `${p.title} restored` : `${p.title} archived — it's in the Archive tab`,
+    () => setState(p.callNo, wasArchived ? "archived" : "active")
+  );
+});
+
+document.getElementById("btnDelete").addEventListener("click", () => {
+  const p = currentProject;
+  if (!p) return;
+  if (!confirm(`Delete "${p.title}" for good? There's no archive under the archive.`)) return;
+
+  let undo;
+  if (p._local) {
+    // browser-added: remove the object itself
+    const before = addedProjects();
+    saveAdded(before.filter((x) => x.callNo !== p.callNo));
+    setState(p.callNo, null);
+    undo = () => { saveAdded(addedProjects().concat([p])); setState(p.callNo, "archived"); };
+  } else {
+    // baked-in: tombstone it in this browser; ask Claude to drop it from projects.js for everyone
+    setState(p.callNo, "deleted");
+    undo = () => setState(p.callNo, "archived");
+  }
+
+  cardDialog.close();
+  renderTabs();
+  renderMosaic();
+  showToast(`${p.title} deleted`, undo);
 });
 
 /* ——— launch flow: color wash, then a new tab ——— */
@@ -256,6 +350,15 @@ buildAddForm();
 renderTabs();
 renderMosaic();
 
-// design-check hooks: #debug-card / #debug-add open dialogs on load
+// design-check hooks: #debug-card / #debug-add open dialogs, #debug-archive fills the archive
 if (location.hash === "#debug-card") openCard(PROJECTS[3]);
 if (location.hash === "#debug-add") openAddDialog();
+if (location.hash === "#debug-archive") {
+  setState("02", "archived");
+  setState("05", "archived");
+  activeFilter = "archive";
+  renderTabs();
+  renderMosaic();
+  setState("02", null); // screenshot helper only — don't persist
+  setState("05", null);
+}
