@@ -14,12 +14,23 @@
 <body>
 
   <div class="lamplight" aria-hidden="true"></div>
+  <canvas id="dust" aria-hidden="true"></canvas>
+  <div class="flashlight" id="flashlight" aria-hidden="true"></div>
+
+  <button class="lamp-chain" id="lampChain" type="button" aria-pressed="false"
+          aria-label="Pull the lamp chain" title="Pull the lamp chain">
+    <span class="chain-cord" aria-hidden="true"></span>
+    <span class="chain-handle" aria-hidden="true"></span>
+  </button>
 
   <header class="masthead">
     <p class="masthead-eyebrow">NationGraph · Growth</p>
     <h1 class="masthead-title">NationGraph Project Library</h1>
     <p class="masthead-sub">Everything shipped, on one shelf. Pull a book to read its card, then check it out.</p>
-    <button class="btn-add" id="btnAdd" type="button">＋ Add new project</button>
+    <div class="masthead-actions">
+      <button class="btn-add" id="btnAdd" type="button">＋ Add new project</button>
+      <button class="btn-add btn-sound" id="btnSound" type="button" aria-pressed="false">Sound: off</button>
+    </div>
   </header>
 
   <main class="stacks" id="stacks" aria-label="Project shelves">

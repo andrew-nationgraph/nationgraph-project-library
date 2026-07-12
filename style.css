@@ -34,15 +34,91 @@ body {
   overflow-x: hidden;
 }
 
-/* warm pool of light from an unseen lamp */
+/* warm pool of light from the lamp — sways gently with the pointer */
 .lamplight {
   position: fixed;
-  inset: 0;
+  inset: -40px;
   pointer-events: none;
   background:
     radial-gradient(ellipse 90% 55% at 50% -8%, rgba(201, 161, 92, 0.22), transparent 62%),
     radial-gradient(ellipse 130% 90% at 50% 110%, rgba(0, 0, 0, 0.55), transparent 60%);
   z-index: 0;
+  transform: translate3d(calc(var(--px, 0) * -22px), calc(var(--py, 0) * -10px), 0);
+  transition: opacity 0.7s ease;
+  animation: lamp-breathe 11s ease-in-out infinite;
+}
+@keyframes lamp-breathe {
+  0%, 100% { opacity: 1; }
+  46% { opacity: 0.94; }
+  52% { opacity: 0.99; }
+  61% { opacity: 0.92; }
+}
+
+#dust {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ——— lights off: flashlight cursor ——— */
+
+.flashlight {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 40;
+  opacity: 0;
+  transition: opacity 0.7s ease;
+  background: radial-gradient(circle 170px at var(--mx, 50vw) var(--my, 40vh),
+    rgba(201, 161, 92, 0.07) 0,
+    transparent 120px,
+    rgba(4, 3, 2, 0.93) 260px);
+}
+body.lights-off .flashlight { opacity: 1; }
+body.lights-off .lamplight { opacity: 0; animation: none; }
+
+/* ——— the lamp chain ——— */
+
+.lamp-chain {
+  position: fixed;
+  top: 0;
+  right: clamp(1.5rem, 9vw, 7rem);
+  z-index: 45;
+  width: 34px;
+  height: 108px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform-origin: top center;
+  animation: chain-sway 7s ease-in-out infinite;
+}
+@keyframes chain-sway {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(2.4deg); }
+}
+.lamp-chain:hover, .lamp-chain:active { animation-play-state: paused; }
+.lamp-chain:active .chain-cord { height: 86px; }
+.lamp-chain:focus-visible { outline: 2px solid var(--lamplight); outline-offset: 3px; }
+
+.chain-cord {
+  width: 3px;
+  height: 78px;
+  transition: height 0.12s ease;
+  background: repeating-linear-gradient(180deg, #C9A15C 0 5px, #7A5B2B 5px 9px);
+  border-radius: 2px;
+}
+.chain-handle {
+  width: 12px;
+  height: 17px;
+  border-radius: 6px / 8px;
+  background: radial-gradient(circle at 35% 30%, #E8C888, #A87F3E 60%, #6B4E24);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.6);
 }
 
 /* ——— masthead ——— */
@@ -80,6 +156,16 @@ body {
   margin-bottom: 1.5rem;
 }
 
+.masthead-actions {
+  display: flex;
+  justify-content: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.btn-sound { border-color: rgba(201, 161, 92, 0.28); color: #A79A83; }
+.btn-sound[aria-pressed="true"] { color: var(--lamplight); border-color: rgba(201, 161, 92, 0.55); }
+
 .btn-add {
   font-family: "IBM Plex Mono", monospace;
   font-size: 0.8rem;
@@ -113,6 +199,7 @@ body {
   background: rgba(0, 0, 0, 0.28);
   border-radius: 3px;
   box-shadow: 0 30px 60px rgba(0, 0, 0, 0.5);
+  transform: translate3d(calc(var(--px, 0) * 7px), calc(var(--py, 0) * 4px), 0);
 }
 
 /* the case: wooden side rails and a top board */
@@ -163,9 +250,10 @@ body {
   align-items: flex-end;
   gap: 0.45rem;
   padding: 0 0.8rem 0;
-  min-height: 260px;
+  min-height: 296px;
   overflow-x: auto;
-  overflow-y: visible;
+  overflow-y: hidden;
+  perspective: 900px;
 }
 
 /* brass bookend propping up the row */
@@ -234,6 +322,14 @@ body {
   box-shadow: 0 18px 22px rgba(0, 0, 0, 0.55);
 }
 
+/* the pull: book tips out of the shelf toward you before its card opens */
+.book.pulled {
+  transform: translateY(-24px) translateZ(70px) rotateY(-26deg) rotate(-1deg);
+  box-shadow: 26px 22px 34px rgba(0, 0, 0, 0.6);
+  transition: transform 0.34s cubic-bezier(0.3, 1.25, 0.45, 1), box-shadow 0.34s ease;
+  z-index: 3;
+}
+
 .book-title {
   writing-mode: vertical-rl;
   font-family: "Oswald", "Arial Narrow", sans-serif;
@@ -286,6 +382,17 @@ body {
 .card-dialog::backdrop {
   background: rgba(10, 8, 6, 0.72);
   backdrop-filter: blur(2px);
+  animation: backdrop-in 0.3s ease;
+}
+@keyframes backdrop-in { from { opacity: 0; } }
+
+/* the card slides out of the book like a checkout slip from its pocket */
+.card-dialog[open] .catalog-card {
+  animation: card-slide-out 0.42s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+@keyframes card-slide-out {
+  from { transform: translateY(52px) rotate(2.5deg); opacity: 0; }
+  to   { transform: translateY(0) rotate(0deg); opacity: 1; }
 }
 
 .catalog-card {
@@ -586,5 +693,10 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .book, .btn-add, .btn-checkout { transition: none; }
   .book:hover, .book:focus-visible { transform: none; }
+  .book.pulled { transform: none; transition: none; }
   .checkout-overlay.stamping .dueslip-stamp { animation: none; transform: rotate(-4deg) scale(1); opacity: 0.9; }
+  .lamplight, .lamp-chain { animation: none; }
+  .lamplight, .stacks { transform: none; }
+  .card-dialog[open] .catalog-card, .card-dialog::backdrop { animation: none; }
+  #dust { display: none; }
 }
