@@ -2,7 +2,7 @@
 
 Every shipped project in one interactive grid — part index, part portfolio. A Stack-Exchange-style mosaic of color-block tiles in mixed sizes (flagships get the big tiles), filterable by category. Clicking a tile opens a detail sheet (what it is, the problem it solves, why it matters), and "Open project" plays a color-wash loading screen before launching the project in a new tab.
 
-Live: https://nationgraph-project-library.vercel.app
+Live: https://nationgraph-project-library.vercel.app — sign-in required: an @nationgraph.com email plus the shared password (stored in the Vercel env vars `LIBRARY_PASSWORD` / `AUTH_SECRET`, never in this repo). `middleware.js` gates every path server-side; `/api/login` mints a signed 30-day HttpOnly cookie.
 
 ## Adding a project
 
