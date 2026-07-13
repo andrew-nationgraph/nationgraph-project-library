@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sign in — NationGraph Project Library</title>
+  <meta name="robots" content="noindex" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📚</text></svg>" />
+  <style>
+    /* self-contained: every other asset on this site is behind the login wall */
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background: #F7F6F2;
+      font-family: "Archivo", system-ui, sans-serif;
+      color: #22242A;
+      padding: 1.2rem;
+    }
+    .gate {
+      width: min(24rem, 100%);
+      background: #fff;
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow: 0 24px 60px rgba(20, 21, 26, 0.18);
+    }
+    .gate-band {
+      position: relative;
+      background: #DE5246;
+      color: #fff;
+      padding: 1.6rem 1.5rem 1.4rem;
+      overflow: hidden;
+    }
+    .gate-band .num {
+      position: absolute;
+      top: -0.3em;
+      right: 0.05em;
+      font-weight: 800;
+      font-size: 6.5rem;
+      line-height: 1;
+      letter-spacing: -0.05em;
+      opacity: 0.16;
+    }
+    .gate-eyebrow {
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 0.62rem;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      opacity: 0.85;
+      margin-bottom: 0.5rem;
+    }
+    .gate-title { font-weight: 800; font-size: 1.45rem; letter-spacing: -0.02em; line-height: 1.15; }
+    .gate-body { padding: 1.4rem 1.5rem 1.6rem; }
+    label {
+      display: block;
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 0.64rem;
+      font-weight: 500;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: #7A7D86;
+      margin-bottom: 0.75rem;
+    }
+    input {
+      display: block;
+      width: 100%;
+      margin-top: 0.3rem;
+      font-family: "Archivo", sans-serif;
+      font-size: 0.95rem;
+      color: #22242A;
+      background: #FAFAF8;
+      border: 1px solid #E4E2DB;
+      border-radius: 8px;
+      padding: 0.6rem 0.7rem;
+    }
+    input:focus-visible { outline: 2px solid #22242A; outline-offset: 1px; }
+    .error {
+      font-size: 0.8rem;
+      color: #A33B2E;
+      margin: -0.2rem 0 0.7rem;
+      min-height: 1.1em;
+    }
+    button {
+      width: 100%;
+      font-family: "Archivo", sans-serif;
+      font-weight: 700;
+      font-size: 0.92rem;
+      color: #fff;
+      background: #22242A;
+      border: none;
+      border-radius: 10px;
+      padding: 0.75rem 1.3rem;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+    button:hover { background: #3A3D46; }
+    button:disabled { background: #B9B7AF; cursor: wait; }
+    button:focus-visible { outline: 2.5px solid #22242A; outline-offset: 2px; }
+  </style>
+</head>
+<body>
+  <main class="gate">
+    <header class="gate-band">
+      <span class="num" aria-hidden="true">NG</span>
+      <p class="gate-eyebrow">NationGraph · internal</p>
+      <h1 class="gate-title">Project Library</h1>
+    </header>
+    <form class="gate-body" id="gateForm">
+      <label>Work email
+        <input name="email" type="email" required autocomplete="email" placeholder="you@nationgraph.com" />
+      </label>
+      <label>Password
+        <input name="password" type="password" required autocomplete="current-password" placeholder="••••••••" />
+      </label>
+      <p class="error" id="gateError" role="alert"></p>
+      <button type="submit" id="gateSubmit">Open the library</button>
+    </form>
+  </main>
+  <script>
+    const form = document.getElementById("gateForm");
+    const err = document.getElementById("gateError");
+    const btn = document.getElementById("gateSubmit");
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      err.textContent = "";
+      const email = form.elements.email.value.trim();
+      if (!/@nationgraph\.com$/i.test(email)) {
+        err.textContent = "Use your @nationgraph.com email.";
+        return;
+      }
+      btn.disabled = true;
+      try {
+        const r = await fetch("/api/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email, password: form.elements.password.value }),
+        });
+        if (r.ok) {
+          location.href = "/";
+          return;
+        }
+        const data = await r.json().catch(() => ({}));
+        err.textContent = data.error || "That email or password didn't match.";
+      } catch {
+        err.textContent = "Couldn't reach the sign-in service — try again.";
+      }
+      btn.disabled = false;
+    });
+  </script>
+</body>
+</html>
