@@ -93,6 +93,19 @@ const PROJECTS = [
     stack: "RB2B · HubSpot · Claude · ContactOut · Slack · Vercel",
     tile: { color: "#B8542F" },
   },
+  {
+    id: "proposal-review-automation",
+    title: "Proposal Review Automation",
+    category: "internal",
+    status: "live",
+    url: "https://proposal-review-automation.vercel.app",
+    hook: "Contract sent isn't closed won — keep them warm until they sign.",
+    what: "A post-contract nurture desk for AEs: every HubSpot deal at Contract Sent gets value touches on a fixed cadence — live-generated NationGraph signals, data studies, product releases — each drafted by Claude and sent with one AE-approved click until the deal closes.",
+    problem: "Deals stall between proposal and signature, and manual follow-up is either forgotten or reads as 'just checking in' noise.",
+    why: "Every waiting prospect gets something genuinely useful on schedule — the signal engine from Signals Desk, rebuilt inside, with a human approval gate on every send.",
+    stack: "HubSpot · NationGraph · Claude · Vercel",
+    tile: { color: "#2F6B5E" },
+  },
 ];
 
 // Folders group projects into one grid tile. User-created folders live in
