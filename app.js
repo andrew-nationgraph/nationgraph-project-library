@@ -257,8 +257,24 @@ function renderTabs() {
 // tile shape belongs to the layout slot, not the project: whatever lands in
 // position 0 renders big, position 1 tall, and so on — drag a tile somewhere
 // new and it takes that slot's shape.
-// 6 slots = 12 cells arranged so 6 tiles pack a 4-column grid into a clean rectangle
-const SLOT_PATTERN = ["big", "tall", "small", "small", "wide", "wide"];
+// Shape patterns keyed by tile count, each summing to full 4-column rows so the
+// grid always packs a clean rectangle. "hero" spans the full row. Counts above 8
+// wrap the 8-pattern. Position still decides shape — drag a tile, it reshapes.
+const SLOT_PATTERNS = {
+  1: ["hero"],
+  2: ["big", "big"],
+  3: ["big", "tall", "tall"],
+  4: ["big", "tall", "small", "small"],
+  5: ["big", "tall", "small", "small", "hero"],
+  6: ["big", "tall", "small", "small", "wide", "wide"],
+  7: ["big", "tall", "small", "small", "wide", "small", "small"],
+  8: ["big", "tall", "small", "small", "big", "small", "small", "wide"],
+};
+
+function sizeFor(i, count) {
+  const pat = SLOT_PATTERNS[count] || SLOT_PATTERNS[8];
+  return pat[i % pat.length];
+}
 
 function projectTile(p, size, i, inArchive) {
   const btn = document.createElement("button");
@@ -304,8 +320,9 @@ function renderMosaic() {
   const inArchive = activeFilter === "archive";
 
   if (activeFilter === "all") {
-    topLevelItems().forEach((item, i) => {
-      const size = SLOT_PATTERN[i % SLOT_PATTERN.length];
+    const items = topLevelItems();
+    items.forEach((item, i) => {
+      const size = sizeFor(i, items.length);
       mosaicEl.appendChild(
         item.type === "folder" ? folderTile(item.folder, size, i) : projectTile(item.project, size, i, false)
       );
@@ -315,7 +332,7 @@ function renderMosaic() {
       ? archivedProjects()
       : activeProjects().filter((p) => p.category === activeFilter);
     projects.forEach((p, i) => {
-      const size = inArchive ? "small" : SLOT_PATTERN[i % SLOT_PATTERN.length];
+      const size = inArchive ? "small" : sizeFor(i, projects.length);
       mosaicEl.appendChild(projectTile(p, size, i, inArchive));
     });
   }
