@@ -257,8 +257,8 @@ function renderTabs() {
 // tile shape belongs to the layout slot, not the project: whatever lands in
 // position 0 renders big, position 1 tall, and so on — drag a tile somewhere
 // new and it takes that slot's shape.
-// 8 slots = 16 cells arranged so 8 tiles pack a 4-column grid into a clean rectangle
-const SLOT_PATTERN = ["big", "tall", "small", "small", "big", "small", "small", "wide"];
+// 6 slots = 12 cells arranged so 6 tiles pack a 4-column grid into a clean rectangle
+const SLOT_PATTERN = ["big", "tall", "small", "small", "wide", "wide"];
 
 function projectTile(p, size, i, inArchive) {
   const btn = document.createElement("button");
